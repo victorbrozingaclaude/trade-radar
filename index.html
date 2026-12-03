@@ -907,18 +907,23 @@ async function loadSqueeze(onProg) {
 }
 
 
+
+const SEEN = new Set();
+const unseen = A => A.filter(a => !SEEN.has(a.k));
+function badge(A) { const b = $('#bdg'), n = unseen(A).length; b.hidden = !n; b.textContent = n; }
+function markSeen(A) { A.forEach(a => SEEN.add(a.k)); badge(A); }
 function alerts() {
   const A = [];
-  if (D.sq) for (const r of D.sq.rows) if (r.level === 3) A.push({ s: 2, t: `${r.coin}: very high chance of a ${r.side === 'S' ? 'short squeeze' : 'long squeeze'} today (${p0(r.ch)})`, d: `layer ${fx(r.z.lo)} to ${fx(r.z.hi)}, ${usd(r.z.usd)} est., ${n1(r.excess)}x the usual size`, go: ['ativo', 'liq', r.coin] });
-  for (const c of coinList()) { const o = D.coins[c]; if (!o) continue; if (o.fund8 >= .04) A.push({ s: 1, t: `${c}: high funding (${pc(o.fund8, 3)} per 8 h)`, d: 'longs are paying a premium to hold positions', go: ['ativo', 'liq', c] }); else if (o.fund8 <= -.02) A.push({ s: 1, t: `${c}: negative funding (${pc(o.fund8, 3)} per 8 h)`, d: 'shorts are paying to hold positions', go: ['ativo', 'liq', c] }); }
+  if (D.sq) for (const r of D.sq.rows) if (r.level === 3) A.push({ k: 'sq:' + r.coin + r.side, s: 2, t: `${r.coin}: very high chance of a ${r.side === 'S' ? 'short squeeze' : 'long squeeze'} today (${p0(r.ch)})`, d: `layer ${fx(r.z.lo)} to ${fx(r.z.hi)}, ${usd(r.z.usd)} est., ${n1(r.excess)}x the usual size`, go: ['ativo', 'liq', r.coin] });
+  for (const c of coinList()) { const o = D.coins[c]; if (!o) continue; if (o.fund8 >= .04) A.push({ k: 'fh:' + c, s: 1, t: `${c}: high funding (${pc(o.fund8, 3)} per 8 h)`, d: 'longs are paying a premium to hold positions', go: ['ativo', 'liq', c] }); else if (o.fund8 <= -.02) A.push({ k: 'fl:' + c, s: 1, t: `${c}: negative funding (${pc(o.fund8, 3)} per 8 h)`, d: 'shorts are paying to hold positions', go: ['ativo', 'liq', c] }); }
   if (D.tv) { const watch = new Set([...coinList(), ...LS.fav.c]);
     for (const r of D.tv.rows) { const w = watch.has(r.sym);
-      if (r.flip && (w || r.cap > 5e9)) A.push({ s: 1, t: `${r.sym}: trend flipped ${r.flip === 'bull' ? 'bullish' : 'bearish'}`, d: 'price and the 20 and 50 averages started agreeing today', go: ['coin', r.sym] });
-      if (w && r.rsi != null && r.rsi <= 25) A.push({ s: 0, t: `${r.sym}: daily RSI at ${Math.round(r.rsi)} (oversold)`, d: r.ctx, go: ['coin', r.sym] });
-      if (w && r.rsi != null && r.rsi >= 75) A.push({ s: 0, t: `${r.sym}: daily RSI at ${Math.round(r.rsi)} (overbought)`, d: r.ctx, go: ['coin', r.sym] }); } }
-  for (const c in D.sopr) { const o = D.sopr[c], v = o.st.cur.v; if (v <= o.st.lo) A.push({ s: 2, t: `${c}: SOPR in extreme loss (${n1(v, 3)})`, d: 'the zone where bottoms tend to form', go: ['ativo', 'sopr', c] }); else if (v >= o.st.hi) A.push({ s: 2, t: `${c}: SOPR in extreme profit (${n1(v, 3)})`, d: 'the zone where tops tend to form', go: ['ativo', 'sopr', c] }); }
-  if (D.whales) for (const w of D.whales.ws) for (const m of w.moves.slice(0, 2)) if (m.usd >= 5e6) A.push({ s: 0, t: `${w.label}: ${dirPt(m.dir)} on ${m.coin} (${usd(m.usd)})`, d: 'in the last 24 h, ' + ago(m.t) + ' ago', go: ['radar', 'bal'] });
-  A.sort((a, b) => b.s - a.s); const b = $('#bdg'); b.hidden = !A.length; b.textContent = A.length; return A;
+      if (r.flip && (w || r.cap > 5e9)) A.push({ k: 'flip:' + r.sym + r.flip, s: 1, t: `${r.sym}: trend flipped ${r.flip === 'bull' ? 'bullish' : 'bearish'}`, d: 'price and the 20 and 50 averages started agreeing today', go: ['coin', r.sym] });
+      if (w && r.rsi != null && r.rsi <= 25) A.push({ k: 'rsiL:' + r.sym, s: 0, t: `${r.sym}: daily RSI at ${Math.round(r.rsi)} (oversold)`, d: r.ctx, go: ['coin', r.sym] });
+      if (w && r.rsi != null && r.rsi >= 75) A.push({ k: 'rsiH:' + r.sym, s: 0, t: `${r.sym}: daily RSI at ${Math.round(r.rsi)} (overbought)`, d: r.ctx, go: ['coin', r.sym] }); } }
+  for (const c in D.sopr) { const o = D.sopr[c], v = o.st.cur.v; if (v <= o.st.lo) A.push({ k: 'soprL:' + c, s: 2, t: `${c}: SOPR in extreme loss (${n1(v, 3)})`, d: 'the zone where bottoms tend to form', go: ['ativo', 'sopr', c] }); else if (v >= o.st.hi) A.push({ k: 'soprH:' + c, s: 2, t: `${c}: SOPR in extreme profit (${n1(v, 3)})`, d: 'the zone where tops tend to form', go: ['ativo', 'sopr', c] }); }
+  if (D.whales) for (const w of D.whales.ws) for (const m of w.moves.slice(0, 2)) if (m.usd >= 5e6) A.push({ k: 'wh:' + w.label + m.coin + m.dir + m.t, s: 0, t: `${w.label}: ${dirPt(m.dir)} on ${m.coin} (${usd(m.usd)})`, d: 'in the last 24 h, ' + ago(m.t) + ' ago', go: ['radar', 'bal'] });
+  A.sort((a, b) => b.s - a.s); badge(A); return A;
 }
 const dirPt = d => ({ 'Open Long': 'opened long', 'Close Long': 'closed long', 'Open Short': 'opened short', 'Close Short': 'closed short', 'Long > Short': 'flipped long to short', 'Short > Long': 'flipped short to long' }[d] || d);
 
@@ -1034,9 +1039,13 @@ function paintHome() {
   paintAlerts('#al', 6);
 }
 function paintAlerts(sel, max) {
-  const el = $(sel); if (!el) return; const A = alerts(), sh = max ? A.slice(0, max) : A;
-  el.innerHTML = `<div class="row"><h2 class="grow">Alerts</h2>${max && A.length > max ? `<button class="btn ghost sm" data-act="go" data-tab="radar" data-sub="al">See all ${A.length}</button>` : ''}</div><div class="list">${sh.map((a, i) => `<button class="alert" data-act="alert" data-i="${i}"><span class="sv s${a.s}"></span><span>${esc(a.t)}<small>${esc(a.d)}</small></span></button>`).join('') || `<p class="empty">${D.sq ? 'Nothing unusual right now.' : D.errs.Hyperliquid ? 'No connection to compute alerts right now.' : 'Building the liquidation maps…'}</p>`}</div>`;
-  el._alerts = A;
+  const el = $(sel); if (!el) return; const A = alerts();
+
+  const L = max ? unseen(A) : A, sh = max ? L.slice(0, max) : L;
+  el.hidden = !!max && !L.length && A.length > 0;
+  el.innerHTML = `<div class="row"><h2 class="grow">Alerts${!max && A.length ? ` <span class="muted num" style="font-size:15px">${A.length}</span>` : ''}</h2>${max && L.length ? `<button class="btn ghost sm" data-act="go" data-tab="radar" data-sub="al">${L.length > max ? `See all ${L.length}` : 'See all'}</button>` : ''}</div><div class="list">${sh.map((a, i) => `<button class="alert" data-act="alert" data-i="${i}"><span class="sv s${a.s}"></span><span>${esc(a.t)}<small>${esc(a.d)}</small></span></button>`).join('') || `<p class="empty">${D.sq ? 'Nothing unusual right now.' : D.errs.Hyperliquid ? 'No connection to compute alerts right now.' : 'Building the liquidation maps…'}</p>`}</div>`;
+  el._alerts = sh;
+  if (!max) markSeen(A);
 }
 
 
