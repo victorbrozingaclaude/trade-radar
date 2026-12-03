@@ -1004,6 +1004,7 @@ const FLAGS = {
   br: '<rect width="20" height="20" fill="#1f9d4a"/><path d="M10 3.2 17.6 10 10 16.8 2.4 10z" fill="#ffd21f"/><circle cx="10" cy="10" r="3.5" fill="#1d3f9a"/><path d="M6.7 9.3c2.3-.6 4.6-.2 6.6 1.3" stroke="#fff" stroke-width=".8" fill="none"/>',
   us: '<rect width="20" height="20" fill="#fff"/>' + [0, 2, 4, 6, 8, 10, 12].map(i => `<rect y="${(i * 20 / 13).toFixed(2)}" width="20" height="${(20 / 13).toFixed(2)}" fill="#d22f3e"/>`).join('') + '<rect width="10" height="10.8" fill="#27408b"/>' + [[2.5, 2.7], [5, 2.7], [7.5, 2.7], [3.75, 5.4], [6.25, 5.4], [2.5, 8.1], [5, 8.1], [7.5, 8.1]].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r=".75" fill="#fff"/>`).join(''),
   au: '<rect width="20" height="20" fill="#1b3a8c"/><path d="M0 0h10v10H0z" fill="#1b3a8c"/><path d="M0 0l10 10M10 0L0 10" stroke="#fff" stroke-width="2"/><path d="M0 0l10 10M10 0L0 10" stroke="#d22f3e" stroke-width=".8"/><path d="M5 0v10M0 5h10" stroke="#fff" stroke-width="3"/><path d="M5 0v10M0 5h10" stroke="#d22f3e" stroke-width="1.6"/>' + [[5, 15.3, 1.5], [15, 4, .9], [12.2, 9, .9], [17.6, 8.2, .9], [15, 16, .9], [16.4, 11.6, .55]].map(s => `<circle cx="${s[0]}" cy="${s[1]}" r="${s[2]}" fill="#fff"/>`).join(''),
+  btc: '<circle cx="10" cy="10" r="10" fill="#f7931a"/><g transform="rotate(14 10 10)" fill="#fff"><rect x="8" y="3.2" width="1.3" height="2.4"/><rect x="10.4" y="3.2" width="1.3" height="2.4"/><rect x="8" y="14.4" width="1.3" height="2.4"/><rect x="10.4" y="14.4" width="1.3" height="2.4"/><text x="10" y="14.7" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="12.5">B</text></g>',
   usd: '<rect width="20" height="20" fill="#128a55"/><text x="10" y="14.6" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="13" fill="#fff">$</text>',
 };
 const flag = (k, cls = 'fl') => `<svg class="${cls}" viewBox="0 0 20 20" aria-hidden="true">${FLAGS[k]}</svg>`;
@@ -1050,10 +1051,12 @@ function paintHome() {
   if (!$('#pulse')) return;
   const k = (h, v, s, cls, act) => `<${act ? 'button' : 'div'} class="kpi" ${act || ''}><h3>${h}</h3><div class="v">${v}</div><div class="s ${cls || ''}">${s}</div></${act ? 'button' : 'div'}>`;
   const c = n => D.coins[n], i = n => D.idx[n], out = [];
-  for (const n of ['BTC', 'ETH']) if (c(n)) out.push(k(n, fx(c(n).px), pc(c(n).chg) + ' in 24 h', pcl(c(n).chg) + ' num', `data-act="go" data-tab="ativo" data-sub="liq" data-coin="${n}"`));
-  if (i('USDBRL')) out.push(k(flag('usd') + 'USD/BRL', 'R$ ' + n1(i('USDBRL').px, 2), pc(i('USDBRL').chg, 2), pcl(i('USDBRL').chg) + ' num', 'data-act="fx"'));
+
+  if (c('BTC')) out.push(k(flag('btc') + 'BTC', fx(c('BTC').px), pc(c('BTC').chg) + ' in 24 h', pcl(c('BTC').chg) + ' num', 'data-act="go" data-tab="ativo" data-sub="liq" data-coin="BTC"'));
   if (i('IBOV')) out.push(k(flag('br') + 'Ibovespa', n1(i('IBOV').px, 0), pc(i('IBOV').chg, 2), pcl(i('IBOV').chg) + ' num', 'data-act="index" data-k="IBOV"'));
   if (i('SPX')) out.push(k(flag('us') + 'S&P 500', n1(i('SPX').px, 0), pc(i('SPX').chg, 2), pcl(i('SPX').chg) + ' num', 'data-act="index" data-k="SPX"'));
+  if (i('XJO')) out.push(k(flag('au') + 'ASX 200', n1(i('XJO').px, 0), pc(i('XJO').chg, 2), pcl(i('XJO').chg) + ' num', 'data-act="index" data-k="XJO"'));
+  if (i('USDBRL')) out.push(k(flag('usd') + 'USD/BRL', 'R$ ' + n1(i('USDBRL').px, 2), pc(i('USDBRL').chg, 2), pcl(i('USDBRL').chg) + ' num', 'data-act="fx"'));
   if (D.fng) out.push(k('Fear and greed', D.fng.v, D.fng.v <= 25 ? 'extreme fear' : D.fng.v < 45 ? 'fear' : D.fng.v <= 55 ? 'neutral' : D.fng.v < 75 ? 'greed' : 'extreme greed', D.fng.v < 45 ? 'down' : D.fng.v > 55 ? 'up' : ''));
   $('#pulse').innerHTML = out.join('') || loading('No data right now.'); $('#thermo').hidden = !D.tv;
   if (D.tv) { const r = D.tv.rows, n = s => r.filter(x => x.sent === s).length, b = n('bull'), u = n('neut'), e = n('bear');
@@ -1070,7 +1073,7 @@ function paintAlerts(sel, max) {
 
   const L = max ? unseen(A) : A, sh = max ? L.slice(0, max) : L;
   el.hidden = !!max && !L.length && A.length > 0;
-  el.innerHTML = `<div class="row"><h2 class="grow">Alerts${!max && A.length ? ` <span class="muted num" style="font-size:15px">${A.length}</span>` : ''}</h2>${max && L.length ? `<button class="btn ghost sm" data-act="go" data-tab="radar" data-sub="al">${L.length > max ? `See all ${L.length}` : 'See all'}</button>` : ''}</div><div class="list">${sh.map((a, i) => `<button class="alert" data-act="alert" data-i="${i}"><span class="sv s${a.s}"></span><span>${esc(a.t)}<small>${esc(a.d)}</small></span></button>`).join('') || `<p class="empty">${D.sq ? 'Nothing unusual right now.' : D.errs.Hyperliquid ? 'No connection to compute alerts right now.' : 'Building the liquidation maps…'}</p>`}</div>`;
+  el.innerHTML = `<div class="row"><h2 class="grow">Alerts${!max && A.length ? ` <span class="muted num" style="font-size:15px">${A.length}</span>` : ''}</h2>${max && L.length ? `<button class="btn ghost sm" data-act="alclear">Clear</button>` : ''}</div><div class="list">${sh.map((a, i) => `<button class="alert" data-act="alert" data-i="${i}"><span class="sv s${a.s}"></span><span>${esc(a.t)}<small>${esc(a.d)}</small></span></button>`).join('') || `<p class="empty">${D.sq ? 'Nothing unusual right now.' : D.errs.Hyperliquid ? 'No connection to compute alerts right now.' : 'Building the liquidation maps…'}</p>`}</div>`;
   el._alerts = sh;
   if (!max) markSeen(A);
 }
@@ -1601,6 +1604,7 @@ function paintSearch() {
 const ACT = {
   go(d) { if (d.coin) { S.coin = d.coin; S.selPx = null; } if (d.sub) S.sub[d.tab] = d.sub; if (d.mkt) { S.mkt = d.mkt; S.sector = null; } S.index = null; closeSheet(); setTab(d.tab); },
   alert(d, el) { const a = (el.closest('section')._alerts || [])[+d.i]; if (!a) return; a.go[0] === 'coin' ? openCoin(a.go[1]) : ACT.go({ tab: a.go[0], sub: a.go[1], coin: a.go[2] }); },
+  alclear() { markSeen(alerts()); paintAlerts('#al', 6); },
   coin(d) { openCoin(d.sym); }, stock(d) { openStock(d.tv, d.mkt); }, close() { closeSheet(); },
   coinsel(d) { S.coin = d.sym; S.selPx = null; render(); },
   asub(d) { S.sub.ativo = d.v; render(); }, rsub(d) { S.sub.radar = d.v; render(); }, ssub(d) { S.sub.acoes = d.v; S.sector = null; resetLq(); render(); },
