@@ -137,6 +137,21 @@ input.q[type="search"]{-webkit-appearance:none; appearance:none}
 .legend i.dash{background:none; border-top:2px dashed var(--ink); height:0; width:14px; border-radius:0; vertical-align:3px}
 @media (max-width:520px){ #idx .kpi:last-child:nth-child(odd){grid-column:1/-1} }
 
+.x.cmpb{margin-left:0; display:grid; place-items:center; color:var(--muted)} .x.cmpb svg,#cmpbar svg{width:19px; height:19px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.x.cmpb[aria-pressed="true"]{border-color:var(--c); color:var(--c); box-shadow:0 0 0 1px var(--c) inset}
+#cmpbar{position:fixed; left:8px; right:8px; max-width:560px; margin:0 auto; bottom:calc(66px + env(safe-area-inset-bottom,0px)); z-index:29; display:flex; align-items:center; gap:8px;
+  background:rgba(20,29,49,.97); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid var(--c); border-radius:12px; padding:8px 10px; box-shadow:0 8px 22px -10px #000}
+#cmpbar[hidden]{display:none}
+#cmpbar .grow{flex:1; min-width:0; font-size:13.5px; line-height:1.3} #cmpbar svg{vertical-align:-5px; margin-right:6px; color:var(--c)}
+body.cmpon main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+.cmpw{margin-inline:-4px}
+table.cmp th,table.cmp td{text-align:center; white-space:normal; min-width:78px}
+.cmp th:first-child,.cmp td:first-child{position:sticky; left:0; z-index:1; background:var(--bg); text-align:left; white-space:normal; min-width:104px; font:600 13px var(--f-body); color:var(--muted)}
+.cmp tr.sec td{font:600 11px var(--f-mono)!important; letter-spacing:.08em; text-transform:uppercase; color:var(--c)!important; padding-top:14px}
+.cmp td.best{background:var(--up-bg); color:var(--up); font-weight:700}
+.cmph{display:flex; flex-direction:column; align-items:center; gap:3px; font-family:var(--f-display); font-size:14px; text-transform:none; letter-spacing:0; color:var(--ink)}
+.cmph .logo{width:24px; height:24px} .cmph .fl{margin:0} .cmph .btn{padding:0 8px; font-size:12px}
+
 .kpi.f h3{white-space:normal; overflow:visible; line-height:1.3}
 @media (max-width:520px){ #skf .kpi.f:last-child:nth-child(odd){grid-column:1/-1} }
 h3.sep{color:var(--c); border-bottom:1px solid var(--line); padding-bottom:6px; margin-top:4px}
@@ -241,6 +256,7 @@ body{-webkit-tap-highlight-color:transparent}
   <button data-tab="acoes" style="--tc:var(--c-acoes)"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Stocks</button>
   <button data-tab="port" style="--tc:var(--c-port)"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg>Portfolio</button>
 </div></nav>
+<div id="cmpbar" hidden></div>
 <div id="sheet" hidden></div>
 <script>
 const Core = (() => {
@@ -663,7 +679,7 @@ const COL = { ink: '#e8eefc', muted: '#8c9ab5', line: '#22304a', up: '#16c784', 
 
 
 const LSK = 'tradeRadar.v1';
-const LS = (() => { const def = { fav: { c: ['BTC', 'ETH', 'SOL', 'HYPE'], s: [] }, port: [], cur: 'USD', whales: null }; try { return Object.assign(def, JSON.parse(localStorage.getItem(LSK) || '{}')); } catch (e) { return def; } })();
+const LS = (() => { const def = { fav: { c: ['BTC', 'ETH', 'SOL', 'HYPE'], s: [] }, port: [], cur: 'USD', whales: null, cmp: [] }; try { return Object.assign(def, JSON.parse(localStorage.getItem(LSK) || '{}')); } catch (e) { return def; } })();
 let saveOk = true;
 function save() { try { localStorage.setItem(LSK, JSON.stringify(LS)); saveOk = true; } catch (e) { saveOk = false; } }
 
@@ -746,14 +762,20 @@ async function loadTV() {
 }
 async function loadIdx() {
   if (fresh(D.idxT, 25000)) return;
-  const j = await tv('global', { columns: ['name', 'close', 'change'], symbols: { tickers: ['BMFBOVESPA:IBOV', 'SP:SPX', 'NASDAQ:NDX', 'DJ:DJI', 'FX_IDC:USDBRL', 'FX_IDC:USDAUD'] } });
+  const j = await tv('global', { columns: ['name', 'close', 'change'], symbols: { tickers: ['BMFBOVESPA:IBOV', 'SP:SPX', 'NASDAQ:NDX', 'DJ:DJI', 'SP:XJO', 'FX_IDC:USDBRL', 'FX_IDC:USDAUD'] } });
   for (const r of j.data) D.idx[r.d[0]] = { px: r.d[1], chg: r.d[2] }; D.idxT = { t: Date.now() };
 }
 
-const INDEX = { IBOV: { tv: 'BMFBOVESPA:IBOV', mkt: 'br', name: 'Ibovespa', fl: 'br' }, SPX: { tv: 'SP:SPX', mkt: 'us', name: 'S&P 500', fl: 'us' }, NDX: { tv: 'NASDAQ:NDX', mkt: 'us', name: 'Nasdaq 100', fl: 'us' }, DJI: { tv: 'DJ:DJI', mkt: 'us', name: 'Dow Jones', fl: 'us' } };
+const MK = {
+  us: { scan: 'america', cur: '$', ccy: 'USD', fl: 'us', ex: 'US', filter: [{ left: 'type', operation: 'equal', right: 'stock' }, { left: 'is_primary', operation: 'equal', right: true }, { left: 'market_cap_basic', operation: 'greater', right: 2e9 }] },
+  br: { scan: 'brazil', cur: 'R$', ccy: 'BRL', fl: 'br', ex: 'B3', filter: [{ left: 'type', operation: 'equal', right: 'stock' }, { left: 'Value.Traded', operation: 'greater', right: 1e6 }] },
+  au: { scan: 'australia', cur: 'A$', ccy: 'AUD', fl: 'au', ex: 'ASX', filter: [{ left: 'type', operation: 'equal', right: 'stock' }, { left: 'market_cap_basic', operation: 'greater', right: 3e8 }] }
+};
+const mkOf = m => MK[m] || MK.us;
+const INDEX = { IBOV: { tv: 'BMFBOVESPA:IBOV', mkt: 'br', name: 'Ibovespa', fl: 'br' }, SPX: { tv: 'SP:SPX', mkt: 'us', name: 'S&P 500', fl: 'us' }, NDX: { tv: 'NASDAQ:NDX', mkt: 'us', name: 'Nasdaq 100', fl: 'us' }, DJI: { tv: 'DJ:DJI', mkt: 'us', name: 'Dow Jones', fl: 'us' }, XJO: { tv: 'SP:XJO', grp: 'ASX:XJO', mkt: 'au', name: 'S&P/ASX 200', fl: 'au' } };
 async function loadIndex(k) {
   if (fresh(D.ix[k], 120000)) return D.ix[k];
-  const x = INDEX[k], j = await tv(x.mkt === 'us' ? 'america' : 'brazil', { columns: SCOLS, symbols: { groups: [{ type: 'index', values: [x.tv] }] }, range: [0, 600], sort: { sortBy: 'Value.Traded', sortOrder: 'desc' } });
+  const x = INDEX[k], j = await tv(mkOf(x.mkt).scan, { columns: SCOLS, symbols: { groups: [{ type: 'index', values: [x.grp || x.tv] }] }, range: [0, 600], sort: { sortBy: 'Value.Traded', sortOrder: 'desc' } });
   const rows = j.data.map(r => stockRow(r, x.mkt)).filter(r => r.px != null);
   if (!rows.length) throw new Error('the index list came back empty');
   return D.ix[k] = { t: Date.now(), rows };
@@ -809,16 +831,16 @@ async function loadFng() { if (D.fng) return; try { const j = await getJ('Fear a
 const SCOLS = ['name', 'description', 'close', 'change', 'Perf.W', 'Perf.1M', 'Perf.Y', 'sector', 'Value.Traded', 'market_cap_basic', 'RSI', 'SMA20', 'SMA50', 'SMA200', 'price_52_week_high', 'price_52_week_low', 'logoid', 'Pivot.M.Classic.S1', 'Pivot.M.Classic.R1', 'ADX', 'relative_volume_10d_calc', 'earnings_release_next_date', 'price_earnings_ttm', 'Perf.3M', 'Perf.6M'];
 const SKEY = ['sym', 'name', 'px', 'd1', 'w1', 'm1', 'y1', 'sector', 'val', 'cap', 'rsi', 's20', 's50', 's200', 'hi52', 'lo52', 'logo', 'pS1', 'pR1', 'adx', 'rvol', 'earn', 'pe', 'm3', 'm6'];
 const SECT = { 'Finance': 'Financials', 'Technology Services': 'Software and IT Services', 'Health Technology': 'Pharma and Biotech', 'Electronic Technology': 'Semiconductors and Hardware', 'Producer Manufacturing': 'Industrials and Machinery', 'Consumer Services': 'Consumer Services', 'Retail Trade': 'Retail', 'Consumer Non-Durables': 'Consumer Staples', 'Industrial Services': 'Industrial Services', 'Utilities': 'Utilities', 'Commercial Services': 'Commercial Services', 'Process Industries': 'Chemicals and Processing', 'Transportation': 'Transportation', 'Energy Minerals': 'Oil and Gas', 'Non-Energy Minerals': 'Mining and Metals', 'Consumer Durables': 'Durables and Autos', 'Health Services': 'Health Services', 'Distribution Services': 'Distribution', 'Communications': 'Telecom', 'Miscellaneous': 'Miscellaneous' };
-const stockRow = (r, mkt) => { const o = { tv: r.s, mkt, cur: mkt === 'br' ? 'R$' : '$' }; SKEY.forEach((k, i) => o[k] = r.d[i]); o.sent = Core.sentiment(o.px, o.s20, o.s50, o.m1); return o; };
+const stockRow = (r, mkt) => { const o = { tv: r.s, mkt, cur: mkOf(mkt).cur }; SKEY.forEach((k, i) => o[k] = r.d[i]); o.sent = Core.sentiment(o.px, o.s20, o.s50, o.m1); return o; };
 async function loadStocks(mkt) {
   if (fresh(D.stocks[mkt], 120000)) return D.stocks[mkt];
-  const filter = mkt === 'us' ? [{ left: 'type', operation: 'equal', right: 'stock' }, { left: 'is_primary', operation: 'equal', right: true }, { left: 'market_cap_basic', operation: 'greater', right: 2e9 }] : [{ left: 'type', operation: 'equal', right: 'stock' }, { left: 'Value.Traded', operation: 'greater', right: 1e6 }];
-  const j = await tv(mkt === 'us' ? 'america' : 'brazil', { columns: SCOLS, filter, range: [0, 2500], sort: { sortBy: 'market_cap_basic', sortOrder: 'desc' } });
+  const filter = mkOf(mkt).filter;
+  const j = await tv(mkOf(mkt).scan, { columns: SCOLS, filter, range: [0, 2500], sort: { sortBy: 'market_cap_basic', sortOrder: 'desc' } });
   const rows = j.data.map(r => stockRow(r, mkt)).filter(r => r.px != null);
   return D.stocks[mkt] = { t: Date.now(), rows };
 }
 async function stockByTicker(mkt, tk) {
-  const j = await tv(mkt === 'us' ? 'america' : 'brazil', { columns: SCOLS, filter: [{ left: 'name', operation: 'equal', right: tk.toUpperCase() }], range: [0, 5], sort: { sortBy: 'Value.Traded', sortOrder: 'desc' } });
+  const j = await tv(mkOf(mkt).scan, { columns: SCOLS, filter: [{ left: 'name', operation: 'equal', right: tk.toUpperCase() }], range: [0, 5], sort: { sortBy: 'Value.Traded', sortOrder: 'desc' } });
   return j.data.length ? stockRow(j.data[0], mkt) : null;
 }
 
@@ -826,7 +848,7 @@ const FCOLS = ['price_earnings_ttm', 'price_book_fq', 'enterprise_value_ebitda_t
 const FKEY = ['pe', 'pb', 'evE', 'dy', 'cap', 'rev', 'revG', 'ni', 'niG', 'gm', 'nm', 'roe', 'de', 'debt', 'fcf', 'eps', 'next', 'last', 'epsF', 'revF', 'rec', 'nAn', 'buy', 'over', 'hold', 'under', 'sell', 'pt', 'ptHi', 'ptLo'];
 async function tvFund(tvs, mkt) {
   const F = D.fund || (D.fund = {}); if (fresh(F[tvs], 600000)) return F[tvs].f;
-  const j = await tv(mkt === 'us' ? 'america' : 'brazil', { columns: FCOLS, symbols: { tickers: [tvs] } }); if (!j.data.length) return null;
+  const j = await tv(mkOf(mkt).scan, { columns: FCOLS, symbols: { tickers: [tvs] } }); if (!j.data.length) return null;
   const f = {}; FKEY.forEach((k, i) => f[k] = j.data[0].d[i] == null || !isFinite(j.data[0].d[i]) ? null : j.data[0].d[i]);
   F[tvs] = { t: Date.now(), f }; return f;
 }
@@ -981,6 +1003,7 @@ function drawSopr(el, st) {
 const FLAGS = {
   br: '<rect width="20" height="20" fill="#1f9d4a"/><path d="M10 3.2 17.6 10 10 16.8 2.4 10z" fill="#ffd21f"/><circle cx="10" cy="10" r="3.5" fill="#1d3f9a"/><path d="M6.7 9.3c2.3-.6 4.6-.2 6.6 1.3" stroke="#fff" stroke-width=".8" fill="none"/>',
   us: '<rect width="20" height="20" fill="#fff"/>' + [0, 2, 4, 6, 8, 10, 12].map(i => `<rect y="${(i * 20 / 13).toFixed(2)}" width="20" height="${(20 / 13).toFixed(2)}" fill="#d22f3e"/>`).join('') + '<rect width="10" height="10.8" fill="#27408b"/>' + [[2.5, 2.7], [5, 2.7], [7.5, 2.7], [3.75, 5.4], [6.25, 5.4], [2.5, 8.1], [5, 8.1], [7.5, 8.1]].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r=".75" fill="#fff"/>`).join(''),
+  au: '<rect width="20" height="20" fill="#1b3a8c"/><path d="M0 0h10v10H0z" fill="#1b3a8c"/><path d="M0 0l10 10M10 0L0 10" stroke="#fff" stroke-width="2"/><path d="M0 0l10 10M10 0L0 10" stroke="#d22f3e" stroke-width=".8"/><path d="M5 0v10M0 5h10" stroke="#fff" stroke-width="3"/><path d="M5 0v10M0 5h10" stroke="#d22f3e" stroke-width="1.6"/>' + [[5, 15.3, 1.5], [15, 4, .9], [12.2, 9, .9], [17.6, 8.2, .9], [15, 16, .9], [16.4, 11.6, .55]].map(s => `<circle cx="${s[0]}" cy="${s[1]}" r="${s[2]}" fill="#fff"/>`).join(''),
   usd: '<rect width="20" height="20" fill="#128a55"/><text x="10" y="14.6" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="13" fill="#fff">$</text>',
 };
 const flag = (k, cls = 'fl') => `<svg class="${cls}" viewBox="0 0 20 20" aria-hidden="true">${FLAGS[k]}</svg>`;
@@ -1006,6 +1029,10 @@ const seg = (act, cur, opts, sm) => `<div class="seg${sm ? ' sm' : ''}">${opts.m
 const isFavC = s => LS.fav.c.includes(s), isFavS = t => LS.fav.s.some(f => f.tv === t);
 const starC = s => `<button class="star${isFavC(s) ? ' on' : ''}" data-act="favc" data-sym="${esc(s)}" aria-label="Favorite ${esc(s)}">★</button>`;
 const starS = r => `<button class="star${isFavS(r.tv) ? ' on' : ''}" data-act="favs" data-tv="${esc(r.tv)}" data-n="${esc(r.sym)}" data-mkt="${r.mkt}" aria-label="Favorite ${esc(r.sym)}">★</button>`;
+
+const CMPMAX = 5, isCmp = t => LS.cmp.some(x => x.tv === t);
+const SCALE = '<svg viewBox="0 0 24 24"><path d="M12 3v18M7 21h10M5 7h14"/><path d="M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/></svg>';
+const cmpBtn = r => `<button class="x cmpb" data-act="cmp" data-tv="${esc(r.tv)}" data-n="${esc(r.sym)}" data-mkt="${r.mkt}" aria-pressed="${isCmp(r.tv)}" aria-label="Compare ${esc(r.sym)}">${SCALE}</button>`;
 let redraw = null;
 
 function setTab(t) { S.tab = t; document.body.dataset.tab = t; document.querySelectorAll('nav.tabs button').forEach(b => b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')); window.scrollTo(0, 0); render(); }
@@ -1034,7 +1061,7 @@ function paintHome() {
     <div class="thermo"><span style="flex:${b};background:var(--up)">${b}</span><span style="flex:${u};background:#55627e">${u}</span><span style="flex:${e};background:var(--down)">${e}</span></div>
     <p class="foot">${r.length} largest cryptos: ${b} bullish, ${u} neutral, ${e} bearish. The rule looks at price and the 20 and 50-day averages.</p>`; }
   const fc = LS.fav.c.map(s => { const px = coinPx(s), ch = coinChg(s), t = D.tv && D.tv.by[s]; return `<button class="li" data-act="coin" data-sym="${esc(s)}">${logo(t && t.logo)}<span class="nm"><b>${esc(s)}</b><small>${t ? esc(t.ctx) : 'crypto'}</small></span>${t ? sentPill(t.sent) : ''}<span class="rt"><b>${fx(px)}</b><small class="${pcl(ch)}">${pc(ch)}</small></span></button>`; });
-  const fs = LS.fav.s.map(f => { const q = D.quotes[f.tv]; return `<button class="li" data-act="stock" data-tv="${esc(f.tv)}" data-mkt="${f.m}">${flag(f.m === 'br' ? 'br' : 'us', 'logo')}<span class="nm"><b>${esc(f.n)}</b><small>${q ? esc(q.name) : f.m === 'br' ? 'B3' : 'US'}</small></span><span class="rt"><b>${q ? (f.m === 'br' ? 'R$ ' : '$') + fx(q.px) : '–'}</b><small class="${pcl(q && q.chg)}">${pc(q && q.chg, 2)}</small></span></button>`; });
+  const fs = LS.fav.s.map(f => { const q = D.quotes[f.tv]; return `<button class="li" data-act="stock" data-tv="${esc(f.tv)}" data-mkt="${f.m}">${flag(mkOf(f.m).fl, 'logo')}<span class="nm"><b>${esc(f.n)}</b><small>${q ? esc(q.name) : mkOf(f.m).ex}</small></span><span class="rt"><b>${q ? mkOf(f.m).cur + ' ' + fx(q.px) : '–'}</b><small class="${pcl(q && q.chg)}">${pc(q && q.chg, 2)}</small></span></button>`; });
   $('#favs').innerHTML = `<h2>Favorites</h2>${fc.length ? `<h3 class="sep">Crypto</h3><div class="list">${fc.join('')}</div>` : ''}${fs.length ? `<h3 class="sep">Stocks</h3><div class="list">${fs.join('')}</div>` : ''}${fc.length || fs.length ? '' : '<p class="empty">Tap the star on any crypto or stock to pin it here.</p>'}`;
   paintAlerts('#al', 6);
 }
@@ -1230,7 +1257,7 @@ async function paneAl(tk) { $('#pane').innerHTML = '<section class="card" id="al
 
 const PER = { d1: ['1D', 3], w1: ['1W', 6], m1: ['1M', 12], y1: ['1Y', 40] };
 const LUPA = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>';
-const volS = r => r.val == null ? '–' : (r.cur === 'R$' ? 'R$ ' : '$') + (r.val >= 1e9 ? n1(r.val / 1e9, 2) + 'B' : n1(r.val / 1e6, r.val >= 1e7 ? 0 : 1) + 'M');
+const volS = r => r.val == null ? '–' : r.cur + ' ' +(r.val >= 1e9 ? n1(r.val / 1e9, 2) + 'B' : n1(r.val / 1e6, r.val >= 1e7 ? 0 : 1) + 'M');
 
 function listHead(back, backLbl, title) {
   return `<div class="row"><button class="btn ghost sm" data-act="${back}">${backLbl}</button><h2 class="grow">${title}</h2><button class="x srch" data-act="lq" aria-label="Search this list" aria-pressed="${S.lqOn}">${LUPA}</button></div>
@@ -1265,7 +1292,7 @@ function paintIndex(rows) {
 }
 async function vAcoes(tk) {
   if (S.index && INDEX[S.index]) return vIndex(tk);
-  view.innerHTML = `<div class="row">${seg('mkt', S.mkt, [['us', 'US'], ['br', 'Brazil']])}<div class="grow">${seg('ssub', S.sub.acoes, [['visao', 'Movers'], ['set', 'Sectors']])}</div></div><div class="grid" id="idx"></div><div id="pane" style="display:flex;flex-direction:column;gap:14px">${loading('Loading the market…')}</div>`;
+  view.innerHTML = `<div class="row">${seg('mkt', S.mkt, [['us', 'US'], ['br', 'Brazil'], ['au', 'Australia']])}<div class="grow">${seg('ssub', S.sub.acoes, [['visao', 'Movers'], ['set', 'Sectors']])}</div></div><div class="grid" id="idx"></div><div id="pane" style="display:flex;flex-direction:column;gap:14px">${loading('Loading the market…')}</div>`;
   loadIdx().then(() => live(tk) && paintIdx()).catch(() => { });
   const st = await loadStocks(S.mkt); if (!live(tk)) return; paintAcoes(st.rows);
 }
@@ -1280,7 +1307,7 @@ function paintAcoes(rows) {
     const by = (k, dir) => [...rows].filter(r => r[k] != null).sort((a, b) => dir * (b[k] - a[k])).slice(0, 6);
     const card = (h, arr, f) => `<section class="card"><h2>${h}</h2><div class="list">${arr.map(f).join('')}</div></section>`;
     p.innerHTML = `<div class="two">${card('Top gainers', by('d1', 1), r => stockLi(r, pc(r.d1, 2), pcl(r.d1)))}${card('Top losers', by('d1', -1), r => stockLi(r, pc(r.d1, 2), pcl(r.d1)))}</div>${card('Most traded', by('val', 1), r => stockLi(r, volS(r), 'muted'))}
-    <p class="foot">${S.mkt === 'us' ? 'US companies with a market cap above $2 billion, to filter out penny-stock noise.' : 'B3 (Brazil) stocks with more than R$ 1 million traded today.'} Quotes carry the usual exchange delay (about 15 min).</p>`;
+    <p class="foot">${S.mkt === 'us' ? 'US companies with a market cap above $2 billion, to filter out penny-stock noise.' : S.mkt === 'au' ? 'ASX companies with a market cap above A$300 million, to filter out penny-stock noise.' : 'B3 (Brazil) stocks with more than R$ 1 million traded today.'} Quotes carry the usual exchange delay (about 15 min).</p>`;
     return;
   }
   const per = S.per, cap = PER[per][1];
@@ -1297,6 +1324,59 @@ function paintAcoes(rows) {
   p.innerHTML = `<section class="card"><div class="row"><h2 class="grow">Sectors</h2>${seg('per', per, Object.entries(PER).map(([k, v]) => [k, v[0]]), 1)}</div>
   <div class="tiles">${secs.map(s => `<button class="tile" style="background:${colr(s.p)}" data-act="sector" data-k="${esc(s.k)}"><b>${SECT[s.k] || s.k}</b><span>${pc(s.p, 2)}</span></button>`).join('')}</div>
   <p class="foot">Average sector move weighted by company market cap, from the biggest gainer to the biggest loser. Tap a sector to see its stocks ranked by performance.</p></section>`;
+}
+
+function paintCmpBar(msg) {
+  const b = $('#cmpbar'); if (!b) return; const n = LS.cmp.length;
+  b.hidden = !n && !msg; document.body.classList.toggle('cmpon', !b.hidden);
+  b.innerHTML = msg ? `<span class="grow">${msg}</span>` : `<span class="grow">${SCALE}${n === 1 ? `${esc(LS.cmp[0].n)} selected. Pick one more stock to compare.` : `Compare ${n} stocks: ${LS.cmp.map(x => esc(x.n)).join(', ')}`}</span>${n >= 2 ? '<button class="btn sm" data-act="cmpopen">View</button>' : ''}<button class="btn ghost sm" data-act="cmpclear">Clear</button>`;
+}
+
+async function openCompare() {
+  if (LS.cmp.length < 2) return;
+  openSheet(`<div class="shhead"><h2 class="grow">Compare stocks</h2><button class="x" data-act="close" aria-label="Close">✕</button></div>${loading('Fetching the company figures…')}`);
+  const got = await Promise.all(LS.cmp.map(async x => {
+    let r = findStock(x.tv, x.m), f = null;
+    try { if (!r) r = await stockByTicker(x.m, x.tv.split(':')[1]); } catch (e) { }
+    try { f = await tvFund(x.tv, x.m); } catch (e) { }
+    return { x, r, f: f || {} };
+  }));
+  if ($('#sheet').hidden) return;
+  const C = got.filter(g => g.r), miss = got.filter(g => !g.r).map(g => g.x.n);
+  if (C.length < 2) { openSheet(`<div class="shhead"><h2 class="grow">Compare stocks</h2><button class="x" data-act="close" aria-label="Close">✕</button></div>${errBox('the source did not return the selected stocks')}`); return; }
+  const mixed = new Set(C.map(g => g.r.cur)).size > 1;
+
+  const big = (v, g) => { if (v == null) return null; const ccy = mkOf(g.r.mkt).ccy, k = mixed ? 1 / (rate(ccy) || NaN) : 1, w = v * k; return isFinite(w) ? w : null; };
+  const bigF = (v, g) => (v < 0 ? '−' : '') + (mixed ? '$' : g.r.cur) + ' ' + (Math.abs(v) >= 1e12 ? n1(Math.abs(v) / 1e12, 2) + 'T' : Math.abs(v) >= 1e9 ? n1(Math.abs(v) / 1e9, 1) + 'B' : n1(Math.abs(v) / 1e6, 0) + 'M');
+  const xv = v => n1(v, v >= 100 ? 0 : 1) + 'x', pp = v => n1(v, 1) + '%', pcF = v => pc(v, 1);
+  const recL = m => m <= 1.5 ? 'Strong buy' : m <= 2.5 ? 'Buy' : m <= 3.5 ? 'Hold' : m <= 4.5 ? 'Sell' : 'Strong sell';
+
+  const ROWS = [
+    ['Price and performance'],
+    ['Price', g => g.r.px, (v, g) => g.r.cur + ' ' + fx(v), ''],
+    ['1 day', g => g.r.d1, pcF, 'hi', 1], ['1 week', g => g.r.w1, pcF, 'hi', 1], ['1 month', g => g.r.m1, pcF, 'hi', 1], ['12 months', g => g.r.y1, pcF, 'hi', 1],
+    ['Fair price'],
+    ['P/E', g => g.f.pe > 0 ? g.f.pe : null, xv, 'lo'], ['P/B', g => g.f.pb > 0 ? g.f.pb : null, xv, 'lo'], ['EV/EBITDA', g => g.f.evE > 0 ? g.f.evE : null, xv, 'lo'],
+    ['Dividend yield', g => g.f.dy, pp, 'hi'], ['Market cap', g => big(g.f.cap != null ? g.f.cap : g.r.cap, g), bigF, ''],
+    ['Results · 12 months'],
+    ['Revenue', g => big(g.f.rev, g), bigF, ''], ['Revenue growth', g => g.f.revG, pcF, 'hi', 1],
+    ['Net income', g => big(g.f.ni, g), bigF, 'hi'], ['Earnings growth', g => g.f.ni > 0 ? g.f.niG : null, pcF, 'hi', 1],
+    ['Net margin', g => g.f.nm, pp, 'hi'], ['ROE', g => g.f.roe, pp, 'hi'], ['Debt / equity', g => g.f.de, v => n1(v, 2), 'lo'],
+    ['Analysts'],
+    ['Rating', g => g.f.nAn ? g.f.rec : null, v => recL(v), 'lo'],
+    ['To price target', g => g.f.pt && g.r.px ? (g.f.pt / g.r.px - 1) * 100 : null, v => pc(v, 0), 'hi', 1],
+    ['Next earnings', g => g.f.next && g.f.next * 1000 > Date.now() - 864e5 ? g.f.next * 1000 : null, v => dmy(v), '']
+  ];
+  const head = `<tr><th></th>${C.map(g => `<th><div class="cmph">${logo(g.r.logo)}<b>${esc(g.r.sym)}</b>${flag(mkOf(g.r.mkt).fl)}<button class="btn ghost sm" data-act="cmprm" data-tv="${esc(g.r.tv)}" aria-label="Remove ${esc(g.r.sym)} from the comparison">✕</button></div></th>`).join('')}</tr>`;
+  const body = ROWS.map(R => {
+    if (R.length === 1) return `<tr class="sec"><td colspan="${C.length + 1}">${R[0]}</td></tr>`;
+    const [lbl, get, fmt, best, sign] = R, vals = C.map(g => { const v = get(g); return v == null || !isFinite(v) ? null : v; });
+    const ok = vals.filter(v => v != null), top = best && ok.length >= 2 && new Set(ok).size > 1 ? (best === 'hi' ? Math.max(...ok) : Math.min(...ok)) : null;
+    return `<tr><td>${lbl}</td>${vals.map((v, i) => `<td class="${v != null && v === top ? 'best' : ''}${sign && v != null ? ' ' + pcl(v) : ''}">${v == null ? '<span class="muted">–</span>' : fmt(v, C[i])}</td>`).join('')}</tr>`;
+  }).join('');
+  openSheet(`<div class="shhead"><h2 class="grow">Compare stocks</h2><button class="x" data-act="close" aria-label="Close">✕</button></div>
+  <div class="scroll cmpw"><table class="t tight cmp">${head}${body}</table></div>
+  <p class="foot">In green, the best figure in each row (P/E, P/B, EV/EBITDA and debt: the lowest; everything else: the highest). It compares numbers and declares no winner: a low P/E can mean profits about to fall, and a high dividend yield can mean a falling price.${mixed ? ' Stocks from different countries: large values converted to US$ at the current exchange rate.' : ''}${miss.length ? ' No response from the source for: ' + miss.map(esc).join(', ') + '.' : ''} Source: TradingView, latest reported financials.</p>`);
 }
 
 function fundHtml(f, r, mkt) {
@@ -1359,7 +1439,7 @@ async function openStock(tvs, mkt) {
   const niveis = `Price sits at ${p0(pos)} of its 52-week range, between the low of ${c}${fx(r.lo52)} and the high of ${c}${fx(r.hi52)} (${pc((r.px / r.hi52 - 1) * 100)} from the high).` + (r.pS1 == null || r.pR1 == null ? '' : r.px < r.pS1 ? ` Price has already lost the first monthly pivot support (${c}${fx(r.pS1)}), which now acts as resistance.` : r.px > r.pR1 ? ` Price has already cleared the first monthly pivot resistance (${c}${fx(r.pR1)}), which now acts as support.` : ` On the monthly pivot, first support is at ${c}${fx(r.pS1)} and first resistance at ${c}${fx(r.pR1)}.`);
   const forca = `Price is ${[rel(r.s20, 20), rel(r.s50, 50), rel(r.s200, 200)].filter(Boolean).join(', ')}.` + (r.rsi != null ? ` 14-day RSI at ${Math.round(r.rsi)}${r.rsi >= 70 ? ' (overbought)' : r.rsi <= 30 ? ' (oversold)' : ''}.` : '') + (r.adx != null ? ` ADX at ${Math.round(r.adx)}: ${r.adx >= 25 ? 'strong trend' : 'weak or sideways trend'}.` : '') + (r.rvol != null ? ` Volume today is ${n1(r.rvol)}x the 10-day average.` : '');
   const agenda = [r.earn && r.earn * 1000 > Date.now() - 864e5 ? `Next earnings on ${dmy(r.earn * 1000)}.` : '', r.pe != null ? `Price to earnings of ${n1(r.pe)}.` : '', r.cap ? `Market cap of ${c}${r.cap >= 1e12 ? n1(r.cap / 1e12, 2) + 'T' : r.cap >= 1e9 ? n1(r.cap / 1e9, 1) + 'B' : n1(r.cap / 1e6, 0) + 'M'}.` : '', r.sector ? `Sector: ${SECT[r.sector] || r.sector}.` : ''].filter(Boolean).join(' ');
-  openSheet(`<div class="shhead">${logo(r.logo)}<div class="grow" style="min-width:0"><h2>${esc(r.sym)} <span class="num">${c}${fx(r.px)}</span> <span class="num ${pcl(r.d1)}" style="font-size:14px">${pc(r.d1, 2)}</span></h2><p class="foot">${flag(mkt === 'br' ? 'br' : 'us')}${esc(r.name)} · ${mkt === 'br' ? 'B3' : esc(tvs.split(':')[0])}</p></div>${starS(r)}<button class="x" data-act="close" aria-label="Close">✕</button></div>
+  openSheet(`<div class="shhead">${logo(r.logo)}<div class="grow" style="min-width:0"><h2>${esc(r.sym)} <span class="num">${c}${fx(r.px)}</span> <span class="num ${pcl(r.d1)}" style="font-size:14px">${pc(r.d1, 2)}</span></h2><p class="foot">${flag(mkOf(mkt).fl)}${esc(r.name)} · ${mkt === 'br' ? 'B3' : esc(tvs.split(':')[0])}</p></div>${starS(r)}${cmpBtn(r)}<button class="x" data-act="close" aria-label="Close">✕</button></div>
   <div class="grid"><div class="kpi wide"><h3>Sentiment</h3>${sentPill(r.sent)}<div class="s">${why}</div></div><div class="kpi"><h3>52-week range</h3><div class="vt">${p0(pos)} of the range</div><div class="s">${pos >= .8 ? 'Near the yearly high' : pos <= .2 ? 'Near the yearly low' : 'Mid-range'}</div></div><div class="kpi"><h3>Long-term trend</h3><div class="vt">${r.s200 == null ? 'No data' : r.px >= r.s200 ? 'Above SMA 200' : 'Below SMA 200'}</div><div class="s">${r.s200 == null ? '' : pc((r.px / r.s200 - 1) * 100) + ' from the average'}</div></div></div>
   <section class="card"><h3>Level ruler · 52-week low and high</h3><div class="ruler">${mk(r.s200, COL.violet, 'SMA 200')}${mk(r.s50, COL.warn, 'SMA 50')}${mk(r.s20, COL.info, 'SMA 20')}${mk(r.px, '', 'price').replace('<i ', '<i class="p" ')}</div>
   <div class="row foot num" style="justify-content:space-between"><span>${c}${fx(r.lo52)}</span><span>${c}${fx(r.hi52)}</span></div>
@@ -1452,12 +1532,12 @@ const conv = (v, from, to) => { const a = rate(from), b = rate(to); return a && 
 const money = (v, c) => v == null ? '–' : CUR[c] + ' ' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 async function vPort(tk) {
   view.innerHTML = `<div class="row"><h1 class="grow">My portfolio</h1>${seg('cur', LS.cur, [['USD', '$'], ['BRL', 'R$'], ['AUD', 'A$']], 1)}</div><div id="ptot" class="grid"></div><section class="card"><h2>Positions</h2><div id="ptab">${loading()}</div></section>
-  <section class="card"><h2>Add position</h2><div class="form"><label>Type<select id="pk"><option value="c">Crypto</option><option value="us">US stock</option><option value="br">Brazil stock</option></select></label><label>Ticker<input id="psym" placeholder="BTC, AAPL, PETR4" autocapitalize="characters" autocomplete="off"></label><label>Quantity<input id="pq" inputmode="decimal" placeholder="0.5"></label><label>Average price<input id="ppm" inputmode="decimal" placeholder="in the asset currency"></label><button class="btn" data-act="padd">Add</button></div><p class="msg" id="pmsg"></p>
-  <p class="foot">Average price in dollars for crypto and US stocks, in reais for Brazilian stocks. Positions are saved on this device only and prices refresh every 30 seconds.</p></section>`;
+  <section class="card"><h2>Add position</h2><div class="form"><label>Type<select id="pk"><option value="c">Crypto</option><option value="us">US stock</option><option value="br">Brazil stock</option><option value="au">Australia stock</option></select></label><label>Ticker<input id="psym" placeholder="BTC, AAPL, PETR4, BHP" autocapitalize="characters" autocomplete="off"></label><label>Quantity<input id="pq" inputmode="decimal" placeholder="0.5"></label><label>Average price<input id="ppm" inputmode="decimal" placeholder="in the asset currency"></label><button class="btn" data-act="padd">Add</button></div><p class="msg" id="pmsg"></p>
+  <p class="foot">Average price in US dollars for crypto and US stocks, in reais for Brazilian stocks and in Australian dollars for Australian stocks. Positions are saved on this device only and prices refresh every 30 seconds.</p></section>`;
   await Promise.allSettled([loadMeta(), loadTV(), loadIdx(), loadQuotes()]); if (!live(tk)) return; paintPort();
 }
 function portRows() {
-  return LS.port.map(p => { const nat = p.k === 'br' ? 'BRL' : 'USD', px = p.k === 'c' ? coinPx(p.sym) : (D.quotes[p.tv] || {}).px, chg = p.k === 'c' ? coinChg(p.sym) : (D.quotes[p.tv] || {}).chg;
+  return LS.port.map(p => { const nat = p.k === 'c' ? 'USD' : mkOf(p.k).ccy, px = p.k === 'c' ? coinPx(p.sym) : (D.quotes[p.tv] || {}).px, chg = p.k === 'c' ? coinChg(p.sym) : (D.quotes[p.tv] || {}).chg;
     const val = px != null ? px * p.q : null, cost = p.pm * p.q; return { ...p, nat, px, chg, val, cost, pl: val != null ? val - cost : null, plp: val != null && cost ? (val / cost - 1) * 100 : null, valC: val != null ? conv(val, nat, LS.cur) : null, costC: conv(cost, nat, LS.cur) }; });
 }
 function paintPort() {
@@ -1474,7 +1554,7 @@ function sheetPortEdit(id) {
   const p = LS.port.find(x => x.id === id); if (!p) return;
   openSheet(`<div class="shhead"><h2 class="grow">Edit ${esc(p.sym)}</h2><button class="x" data-act="close" aria-label="Close">✕</button></div>
   <div class="form"><label>Quantity<input id="eq" inputmode="decimal" autocomplete="off" value="${numIn(p.q)}"></label><label>Average price<input id="epm" inputmode="decimal" autocomplete="off" value="${numIn(p.pm)}"></label></div>
-  <p class="foot">${p.k === 'br' ? 'Average price in reais.' : 'Average price in dollars.'} To change the asset, remove this position and add another one.</p><p class="msg" id="emsg"></p>
+  <p class="foot">${p.k === 'br' ? 'Average price in reais.' : p.k === 'au' ? 'Average price in Australian dollars.' : 'Average price in US dollars.'} To change the asset, remove this position and add another one.</p><p class="msg" id="emsg"></p>
   <div class="row"><button class="btn ghost grow" data-act="close">Cancel</button><button class="btn grow" data-act="psave" data-id="${esc(p.id)}">Save</button></div>`);
   $('#eq').focus();
 }
@@ -1490,7 +1570,7 @@ async function portAdd() {
   msg.textContent = 'Checking the ticker…'; let tvs = null;
   try {
     if (k === 'c') { await Promise.allSettled([loadMeta(), loadTV()]); if (coinPx(sym) == null) { msg.textContent = `Could not find crypto ${sym} among the top 200 or on Hyperliquid.`; return; } }
-    else { const r = await stockByTicker(k, sym); if (!r) { msg.textContent = `Could not find stock ${sym} ${k === 'br' ? 'on B3' : 'on US exchanges'}.`; return; } tvs = r.tv; D.quotes[tvs] = { px: r.px, chg: r.d1, name: r.name }; }
+    else { const r = await stockByTicker(k, sym); if (!r) { msg.textContent = `Could not find stock ${sym} ${k === 'br' ? 'on B3' : k === 'au' ? 'on the ASX' : 'on US exchanges'}.`; return; } tvs = r.tv; D.quotes[tvs] = { px: r.px, chg: r.d1, name: r.name }; }
   } catch (e) { msg.textContent = 'The price source is not responding right now. Try again in a moment.'; return; }
   LS.port.push({ id: Date.now().toString(36), k, sym, tv: tvs, q, pm }); save(); D.quotesT = null;
   msg.textContent = ''; $('#psym').value = $('#pq').value = $('#ppm').value = ''; paintPort();
@@ -1500,21 +1580,21 @@ async function portAdd() {
 function sheetSearch() {
   openSheet(`<div class="shhead"><input class="q grow" id="gq" type="search" placeholder="Search crypto or stock…" aria-label="Search crypto or stock" autocomplete="off"><button class="x" data-act="close" aria-label="Close">✕</button></div><div id="gres" style="display:flex;flex-direction:column;gap:12px"></div>`);
   const inp = $('#gq'); inp.oninput = paintSearch; inp.focus(); paintSearch();
-  Promise.allSettled([loadMeta(), loadTV(), loadStocks('us'), loadStocks('br')]).then(() => $('#gq') && paintSearch());
+  Promise.allSettled([loadMeta(), loadTV(), loadStocks('us'), loadStocks('br'), loadStocks('au')]).then(() => $('#gq') && paintSearch());
 }
 function paintSearch() {
   const el = $('#gres'), inp = $('#gq'); if (!el || !inp) return; const q = inp.value.trim().toLowerCase();
-  const nUS = D.stocks.us ? D.stocks.us.rows.length : 0, nBR = D.stocks.br ? D.stocks.br.rows.length : 0;
-  if (!q) { el.innerHTML = `<p class="empty">Type a name or ticker, for example Bitcoin, NVDA, Petrobras or PETR4.</p><p class="foot">${nUS || nBR ? `In the lists now: ${D.tv ? D.tv.rows.length : 0} cryptos, ${nUS} US stocks and ${nBR} Brazilian stocks.` : 'Loading the lists…'}</p>`; return; }
+  const nUS = D.stocks.us ? D.stocks.us.rows.length : 0, nBR = D.stocks.br ? D.stocks.br.rows.length : 0, nAU = D.stocks.au ? D.stocks.au.rows.length : 0;
+  if (!q) { el.innerHTML = `<p class="empty">Type a name or ticker, for example Bitcoin, NVDA, Petrobras, PETR4 or BHP.</p><p class="foot">${nUS || nBR || nAU ? `In the lists now: ${D.tv ? D.tv.rows.length : 0} cryptos, ${nUS} US stocks, ${nBR} Brazilian stocks and ${nAU} Australian stocks.` : 'Loading the lists…'}</p>`; return; }
   const sc = (sym, name) => { const s = sym.toLowerCase(), n = (name || '').toLowerCase(); return s === q ? 0 : s.startsWith(q) ? 1 : n.startsWith(q) ? 2 : n.includes(q) || s.includes(q) ? 3 : 9; };
   const pick = (arr, n) => arr.map(x => [sc(x.sym, x.name), x]).filter(a => a[0] < 9).sort((a, b) => a[0] - b[0] || (b[1].cap || 0) - (a[1].cap || 0)).slice(0, n).map(a => a[1]);
   const cr = D.tv ? pick(D.tv.rows, 6) : [], hx = (D.all || []).filter(o => !(D.tv && D.tv.by[o.name]) && o.name.toLowerCase().startsWith(q)).slice(0, 4);
-  const us = D.stocks.us ? pick(D.stocks.us.rows, 6) : [], br = D.stocks.br ? pick(D.stocks.br.rows, 6) : [];
+  const us = D.stocks.us ? pick(D.stocks.us.rows, 6) : [], br = D.stocks.br ? pick(D.stocks.br.rows, 6) : [], au = D.stocks.au ? pick(D.stocks.au.rows, 6) : [];
   const coinLi = (sym, name, lg, px, ch) => `<div class="li">${starC(sym)}<button class="li" style="border:0;padding:0" data-act="coin" data-sym="${esc(sym)}">${logo(lg)}<span class="nm"><b>${esc(name)}</b><small>${esc(sym)}</small></span><span class="rt"><b>${fx(px)}</b><small class="${pcl(ch)}">${pc(ch)}</small></span></button></div>`;
   const grp = (h, items) => items.length ? `<section class="card"><h3>${h}</h3><div class="list">${items.join('')}</div></section>` : '';
-  const html = grp('Crypto', [...cr.map(x => coinLi(x.sym, x.name || x.sym, x.logo, x.px, x.d1)), ...hx.map(o => coinLi(o.name, o.name, '', o.px, o.chg))]) + grp(flag('us') + 'US stocks', us.map(r => stockLi(r, pc(r.d1, 2), pcl(r.d1)))) + grp(flag('br') + 'Brazil stocks', br.map(r => stockLi(r, pc(r.d1, 2), pcl(r.d1))));
+  const html = grp('Crypto', [...cr.map(x => coinLi(x.sym, x.name || x.sym, x.logo, x.px, x.d1)), ...hx.map(o => coinLi(o.name, o.name, '', o.px, o.chg))]) + grp(flag('us') + 'US stocks', us.map(r => stockLi(r, pc(r.d1, 2), pcl(r.d1)))) + grp(flag('br') + 'Brazil stocks', br.map(r => stockLi(r, pc(r.d1, 2), pcl(r.d1)))) + grp(flag('au') + 'Australia stocks', au.map(r => stockLi(r, pc(r.d1, 2), pcl(r.d1))));
   const tk = /^[a-z0-9.]{1,6}$/.test(q) ? q.toUpperCase() : '';
-  el.innerHTML = (html || `<p class="empty">${nUS || nBR || D.tv ? 'Nothing with that name in the lists.' : 'Loading the lists…'}</p>`) + (tk ? `<div class="row"><span class="foot grow" id="gmsg">Not found? Look up ticker ${esc(tk)} outside the list:</span><button class="btn ghost sm" data-act="tklookup" data-mkt="us" data-tk="${esc(tk)}">US</button><button class="btn ghost sm" data-act="tklookup" data-mkt="br" data-tk="${esc(tk)}">Brazil</button></div>` : '');
+  el.innerHTML = (html || `<p class="empty">${nUS || nBR || nAU || D.tv ? 'Nothing with that name in the lists.' : 'Loading the lists…'}</p>`) + (tk ? `<div class="row"><span class="foot grow" id="gmsg">Not found? Look up ticker ${esc(tk)} outside the list:</span><button class="btn ghost sm" data-act="tklookup" data-mkt="us" data-tk="${esc(tk)}">US</button><button class="btn ghost sm" data-act="tklookup" data-mkt="br" data-tk="${esc(tk)}">Brazil</button><button class="btn ghost sm" data-act="tklookup" data-mkt="au" data-tk="${esc(tk)}">Australia</button></div>` : '');
 }
 
 
@@ -1535,6 +1615,16 @@ const ACT = {
   fx() { openFx(); },
   pedit(d) { sheetPortEdit(d.id); }, psave(d) { portSave(d.id); },
   favc(d, el) { const i = LS.fav.c.indexOf(d.sym); i >= 0 ? LS.fav.c.splice(i, 1) : LS.fav.c.push(d.sym); save(); el.classList.toggle('on', i < 0); D.sq = null; if (S.tab === 'home' && $('#sheet').hidden) paintHome(); },
+  cmp(d, el) {
+    const i = LS.cmp.findIndex(x => x.tv === d.tv);
+    if (i >= 0) LS.cmp.splice(i, 1);
+    else if (LS.cmp.length >= CMPMAX) { paintCmpBar(`There are already ${CMPMAX} stocks in the comparison. Remove one before adding another.`); setTimeout(() => paintCmpBar(), 3500); return; }
+    else LS.cmp.push({ tv: d.tv, n: d.n, m: d.mkt });
+    save(); el.setAttribute('aria-pressed', i < 0); paintCmpBar();
+  },
+  cmpopen() { openCompare(); },
+  cmprm(d) { LS.cmp = LS.cmp.filter(x => x.tv !== d.tv); save(); paintCmpBar(); LS.cmp.length >= 2 ? openCompare() : closeSheet(); },
+  cmpclear() { LS.cmp = []; save(); paintCmpBar(); document.querySelectorAll('[data-act="cmp"]').forEach(b => b.setAttribute('aria-pressed', 'false')); },
   favs(d, el) { const i = LS.fav.s.findIndex(f => f.tv === d.tv); i >= 0 ? LS.fav.s.splice(i, 1) : LS.fav.s.push({ tv: d.tv, n: d.n, m: d.mkt }); save(); el.classList.toggle('on', i < 0); D.quotesT = null; if (S.tab === 'home' && $('#sheet').hidden) loadQuotes().then(paintHome).catch(() => { }); },
   srsel(d) { const r = (S.srRows || []).find(x => x.k === +d.k), P = D.coins[S.coin].px; if (r) $('#srdet').innerHTML = `<b>${fx(r.lo)} to ${fx(r.hi)}</b> · ${r.side === 'S' ? 'resistance' : 'support'} (${pc(((r.lo + r.hi) / 2 / P - 1) * 100)})<br>Strength: <b>${usd(r.f)}</b><br>Estimated liquidations (leveraged ${r.side === 'S' ? 'shorts' : 'longs'}): <b>${usd(r.liq)}</b><br>Hyperliquid book: <b>${usd(r.book)}</b>${r.tags.length ? `<br>Confluence: <b class="warn">${r.tags.join(', ')}</b>` : ''}`; },
   sqall() { S.sqAll = !S.sqAll; render(); },
@@ -1545,7 +1635,7 @@ const ACT = {
   async whrank(d, el) { const m = $('#whmsg'); el.disabled = true; m.textContent = 'Downloading the ranking (about 40 MB)…'; try { await refreshWhaleRank(); render(); } catch (e) { m.textContent = 'Could not download the ranking right now. Kept the current list.'; el.disabled = false; } },
   cur(d) { LS.cur = d.v; save(); document.querySelectorAll('[data-act="cur"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.v)); paintPort(); },
   search() { sheetSearch(); },
-  async tklookup(d) { const m = $('#gmsg'); if (m) m.textContent = 'Looking up ' + d.tk + '…'; let r = null; try { r = await stockByTicker(d.mkt, d.tk); } catch (e) { } if (!r) { if (m) m.textContent = 'Could not find ' + d.tk + (d.mkt === 'br' ? ' on B3.' : ' on US exchanges.'); return; } if (D.stocks[d.mkt] && !D.stocks[d.mkt].rows.some(x => x.tv === r.tv)) D.stocks[d.mkt].rows.push(r); openStock(r.tv, d.mkt); },
+  async tklookup(d) { const m = $('#gmsg'); if (m) m.textContent = 'Looking up ' + d.tk + '…'; let r = null; try { r = await stockByTicker(d.mkt, d.tk); } catch (e) { } if (!r) { if (m) m.textContent = 'Could not find ' + d.tk + (d.mkt === 'br' ? ' on B3.' : d.mkt === 'au' ? ' on the ASX.' : ' on US exchanges.'); return; } if (D.stocks[d.mkt] && !D.stocks[d.mkt].rows.some(x => x.tv === r.tv)) D.stocks[d.mkt].rows.push(r); openStock(r.tv, d.mkt); },
   padd() { portAdd(); }, pdel(d) { LS.port = LS.port.filter(p => p.id !== d.id); save(); paintPort(); },
 };
 document.addEventListener('click', e => {
@@ -1571,8 +1661,10 @@ setInterval(async () => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#sheet').hidden) { D.metaT = null; if (S.tab === 'home') vHome(++S.tk).catch(() => { }); else if (S.tab === 'port') paintPort(); } });
 window.addEventListener('error', e => { D.errs['internal error: ' + (e.message || '')] = 1; stat(); });
 window.addEventListener('unhandledrejection', e => console.error(e.reason));
+paintCmpBar();
 
 (() => { const h = decodeURIComponent(location.hash.slice(1)).split('.'), t = h[0];
+  if (t === 'cmp') { setTab('acoes'); openCompare(); return; }
   if (t === 'coin' && h[1]) { setTab('home'); loadMeta().catch(() => { }).then(() => loadTV().catch(() => { })).then(() => openCoin(h[1])); return; }
   if (t === 'search') { setTab('home'); sheetSearch(); $('#gq').value = h.slice(1).join('.'); paintSearch(); return; }
   if (t === 'stock' && h[2]) { setTab('acoes'); openStock(h.slice(2).join('.'), h[1]); return; }
