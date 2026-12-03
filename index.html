@@ -235,6 +235,16 @@ table.t{border-collapse:collapse; width:100%; font-size:14px}
 .x{margin-left:auto; background:var(--paper); border:1px solid var(--line); border-radius:8px; width:38px; height:38px; font-size:18px; flex:none}
 @media (min-width:760px){ #sheet{align-items:center} .shin{border-radius:16px; max-height:90%} .two{display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start} }
 @media (prefers-reduced-motion:no-preference){ .led{transition:background .3s} }
+
+.x.gbtn{width:30px; height:30px; border-radius:50%; font:700 15px var(--f-display); color:var(--muted)}
+#guide{position:fixed; inset:0; z-index:70}
+#guide .gshade{position:fixed; inset:0}
+#guide .ghole{position:fixed; border-radius:12px; box-shadow:0 0 0 2px var(--c),0 0 0 9999px rgba(2,5,11,.74); pointer-events:none}
+#guide .gpop{position:fixed; width:min(340px,calc(100vw - 24px)); background:#121b30; border:1px solid var(--c); border-radius:12px; box-shadow:0 18px 44px -12px #000; padding:13px 14px 11px}
+#guide .gpop h4{margin:0 0 6px; font:800 16px var(--f-display); color:var(--ink)}
+#guide .gpop p{font-size:14.5px; line-height:1.45; color:var(--ink); opacity:.9; margin:0 0 12px}
+#guide .gbar{display:flex; align-items:center; gap:6px} #guide .gn{font-size:12px; color:var(--muted); margin-right:auto}
+#guide .btn:disabled{opacity:.35}
 /* ===== app Trade Radar ===== */
 .brand{display:flex; align-items:center; gap:8px}
 .brand .applogo{width:26px; height:26px; border-radius:7px; flex:none}
@@ -246,6 +256,7 @@ body{-webkit-tap-highlight-color:transparent}
 <header class="top"><div class="topin">
   <p class="brand"><svg class="applogo" viewBox="0 0 512 512" aria-hidden="true"><defs><radialGradient id="glA" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#12244a"/><stop offset="1" stop-color="#070b14"/></radialGradient><linearGradient id="swA" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2f7bff" stop-opacity="0"/><stop offset="1" stop-color="#2f7bff" stop-opacity=".75"/></linearGradient></defs><rect width="512" height="512" fill="#070b14"/><circle cx="256" cy="256" r="200" fill="url(#glA)"/><g fill="none" stroke="#2f7bff" stroke-opacity=".55" stroke-width="6"><circle cx="256" cy="256" r="196"/><circle cx="256" cy="256" r="132"/><circle cx="256" cy="256" r="68"/></g><g stroke="#2f7bff" stroke-opacity=".3" stroke-width="4"><line x1="60" y1="256" x2="452" y2="256"/><line x1="256" y1="60" x2="256" y2="452"/></g><path d="M256 256 L256 60 A196 196 0 0 1 425.7 158 Z" fill="url(#swA)"/><line x1="256" y1="256" x2="425.7" y2="158" stroke="#7cc7ff" stroke-width="8" stroke-linecap="round"/><circle cx="350" cy="190" r="18" fill="#16c784"/><circle cx="350" cy="190" r="32" fill="none" stroke="#16c784" stroke-opacity=".4" stroke-width="5"/><circle cx="170" cy="340" r="14" fill="#ff3b4d"/><circle cx="256" cy="256" r="12" fill="#7cc7ff"/></svg>Trade <i>Radar</i></p>
   <div class="stat" id="stat"><span id="statTxt">loading</span><span class="led"></span></div>
+  <button class="x srch gbtn" id="guideBtn" data-act="guide" aria-label="User guide" title="User guide">?</button>
   <button class="x srch" data-act="search" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></button>
 </div></header>
 <main id="view"></main>
@@ -258,6 +269,7 @@ body{-webkit-tap-highlight-color:transparent}
 </div></nav>
 <div id="cmpbar" hidden></div>
 <div id="sheet" hidden></div>
+<div id="guide" hidden></div>
 <script>
 const Core = (() => {
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -1007,6 +1019,13 @@ const FLAGS = {
   btc: '<circle cx="10" cy="10" r="10" fill="#f7931a"/><g transform="rotate(14 10 10)" fill="#fff"><rect x="8" y="3.2" width="1.3" height="2.4"/><rect x="10.4" y="3.2" width="1.3" height="2.4"/><rect x="8" y="14.4" width="1.3" height="2.4"/><rect x="10.4" y="14.4" width="1.3" height="2.4"/><text x="10" y="14.7" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="12.5">B</text></g>',
   usd: '<rect width="20" height="20" fill="#128a55"/><text x="10" y="14.6" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="13" fill="#fff">$</text>',
 };
+
+const fngIcon = v => {
+  const C = [10, 13.2], R = 6.6, pt = (a, r) => (C[0] + r * Math.cos(a)).toFixed(2) + ' ' + (C[1] - r * Math.sin(a)).toFixed(2);
+  const seg = ['#e5484d', '#f2862f', '#f5c33b', '#9bd14a', '#2fb36b'].map((c, i) => { const a0 = Math.PI * (1 - i / 5) - .04, a1 = Math.PI * (1 - (i + 1) / 5) + .04; return `<path d="M${pt(a0, R)}A${R} ${R} 0 0 1 ${pt(a1, R)}" stroke="${c}" stroke-width="2.6" fill="none"/>`; }).join('');
+  const a = Math.PI * (1 - Math.min(100, Math.max(0, +v || 0)) / 100);
+  return `<svg class="fl" viewBox="0 0 20 20" aria-hidden="true"><rect width="20" height="20" fill="#1a2540"/>${seg}<path d="M${pt(a, 5.4)}L${C[0]} ${C[1]}" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/><circle cx="${C[0]}" cy="${C[1]}" r="1.4" fill="#fff"/></svg>`;
+};
 const flag = (k, cls = 'fl') => `<svg class="${cls}" viewBox="0 0 20 20" aria-hidden="true">${FLAGS[k]}</svg>`;
 
 async function tvLevels(tvs) {
@@ -1037,11 +1056,11 @@ const cmpBtn = r => `<button class="x cmpb" data-act="cmp" data-tv="${esc(r.tv)}
 let redraw = null;
 
 function setTab(t) { S.tab = t; document.body.dataset.tab = t; document.querySelectorAll('nav.tabs button').forEach(b => b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')); window.scrollTo(0, 0); render(); }
-function render() { const tk = ++S.tk; redraw = null; ({ home: vHome, ativo: vAtivo, radar: vRadar, acoes: vAcoes, port: vPort })[S.tab](tk).catch(e => { console.error(e); S.failed = true; if (live(tk)) (document.getElementById('pane') || view).innerHTML = errBox(e); }); }
+function render() { const tk = ++S.tk; redraw = null; ({ home: vHome, ativo: vAtivo, radar: vRadar, acoes: vAcoes, port: vPort })[S.tab](tk).then(() => live(tk) && guideAuto(tk)).catch(e => { console.error(e); S.failed = true; if (live(tk)) (document.getElementById('pane') || view).innerHTML = errBox(e); }); }
 
 
 async function vHome(tk) {
-  view.innerHTML = `<h1>Today at a glance</h1><div class="grid" id="pulse">${loading()}</div><section class="card" id="thermo"></section><section class="card" id="favs"></section><section class="card" id="al"></section>`;
+  view.innerHTML = `<h1>Market Overview</h1><div class="grid" id="pulse">${loading()}</div><section class="card" id="thermo"></section><section class="card" id="favs"></section><section class="card" id="al"></section>`;
   await Promise.allSettled([loadMeta(), loadIdx(), loadTV(), loadFng(), loadQuotes()]); if (!live(tk)) return;
   if (!D.all && !D.tv) { S.failed = true; $('#pulse').outerHTML = errBox('no connection to the data source'); for (const s of ['#thermo', '#favs', '#al']) $(s).hidden = true; return; }
   paintHome();
@@ -1057,7 +1076,7 @@ function paintHome() {
   if (i('SPX')) out.push(k(flag('us') + 'S&P 500', n1(i('SPX').px, 0), pc(i('SPX').chg, 2), pcl(i('SPX').chg) + ' num', 'data-act="index" data-k="SPX"'));
   if (i('XJO')) out.push(k(flag('au') + 'ASX 200', n1(i('XJO').px, 0), pc(i('XJO').chg, 2), pcl(i('XJO').chg) + ' num', 'data-act="index" data-k="XJO"'));
   if (i('USDBRL')) out.push(k(flag('usd') + 'USD/BRL', 'R$ ' + n1(i('USDBRL').px, 2), pc(i('USDBRL').chg, 2), pcl(i('USDBRL').chg) + ' num', 'data-act="fx"'));
-  if (D.fng) out.push(k('Fear and greed', D.fng.v, D.fng.v <= 25 ? 'extreme fear' : D.fng.v < 45 ? 'fear' : D.fng.v <= 55 ? 'neutral' : D.fng.v < 75 ? 'greed' : 'extreme greed', D.fng.v < 45 ? 'down' : D.fng.v > 55 ? 'up' : ''));
+  if (D.fng) out.push(k(fngIcon(D.fng.v) + 'Fear and greed', D.fng.v, D.fng.v <= 25 ? 'extreme fear' : D.fng.v < 45 ? 'fear' : D.fng.v <= 55 ? 'neutral' : D.fng.v < 75 ? 'greed' : 'extreme greed', D.fng.v < 45 ? 'down' : D.fng.v > 55 ? 'up' : ''));
   $('#pulse').innerHTML = out.join('') || loading('No data right now.'); $('#thermo').hidden = !D.tv;
   if (D.tv) { const r = D.tv.rows, n = s => r.filter(x => x.sent === s).length, b = n('bull'), u = n('neut'), e = n('bear');
     $('#thermo').innerHTML = `<div class="row"><h2 class="grow">Crypto thermometer</h2><button class="btn ghost sm" data-act="go" data-tab="radar" data-sub="ta">Open list</button></div>
@@ -1601,6 +1620,89 @@ function paintSearch() {
 }
 
 
+const GEN = document.documentElement.lang === 'en', gtx = (pt, en) => GEN ? en : pt;
+const GKEY = 'tradeRadar.guide';
+const segOf = act => () => { const b = $(`#view [data-act="${act}"]`); return b && b.closest('.seg'); };
+const cardOf = sel => () => { const e = $(sel); return e && e.closest('.card'); };
+const G_END = ['#guideBtn', gtx('Guia', 'Guide'), gtx('Toque no ? a qualquer momento para ver de novo o guia da aba aberta. Cada aba tem o seu.', 'Tap ? at any time to see the guide of the open tab again. Every tab has its own.')];
+const GUIDES = {
+  home: [
+    ['.brand', gtx('Bem-vindo ao Trade Radar', 'Welcome to Trade Radar'), gtx('Cripto e ações num painel de bolso, com dado ao vivo. Este guia mostra cada parte da tela e aparece uma vez em cada aba, na primeira vez que você abrir.', 'Crypto and stocks in a pocket dashboard, with live data. This guide walks through each part of the screen and shows once on each tab, the first time you open it.')],
+    ['#stat', gtx('Status', 'Status'), gtx('Mostra se os dados chegaram: verde atualizado, amarelo atualizando, vermelho quando alguma fonte não respondeu. Os preços se atualizam sozinhos a cada 30 segundos.', 'Shows whether the data arrived: green is up to date, amber is updating, red means a source did not answer. Prices refresh by themselves every 30 seconds.')],
+    ['header [data-act="search"]', gtx('Pesquisar', 'Search'), gtx('Procure qualquer cripto ou ação dos EUA, do Brasil ou da Austrália pelo nome ou pelo código.', 'Find any crypto, or any US, Brazilian or Australian stock, by name or ticker.')],
+    ['#pulse', gtx('Market Overview', 'Market Overview'), gtx('BTC, Ibovespa, S&P 500, ASX 200, dólar e o índice de medo e ganância. Toque num cartão para abrir o mapa do BTC, as ações do índice ou o gráfico do dólar.', 'BTC, Ibovespa, S&P 500, ASX 200, the dollar and the fear and greed index. Tap a card to open the BTC map, the stocks in the index or the dollar chart.')],
+    ['#thermo', gtx('Crypto thermometer', 'Crypto thermometer'), gtx('Quantas das 200 maiores criptos estão em alta, neutras ou em baixa, pelo preço e pelas médias de 20 e 50 dias. Open list leva à análise técnica de cada uma.', 'How many of the top 200 cryptos are bullish, neutral or bearish, by price and the 20 and 50 day averages. Open list takes you to the technical view of each one.')],
+    ['#favs', gtx('Favoritos', 'Favorites'), gtx('As criptos e ações que você marcar com a estrela aparecem aqui. Toque na estrela de qualquer ativo para incluir ou tirar.', 'The cryptos and stocks you star show up here. Tap the star on any asset to add or remove it.')],
+    ['#al', gtx('Alertas', 'Alerts'), gtx('O que saiu do normal: squeeze provável, funding alto, virada de tendência, SOPR extremo e baleias. Limpar tira os alertas do Início; a lista completa continua em Radar, Alertas.', 'What is out of the ordinary: likely squeezes, high funding, trend flips, extreme SOPR and whales. Clear removes them from Home; the full list stays in Radar, Alerts.')],
+    ['nav.tabs', gtx('Abas', 'Tabs'), gtx('Ativo: mapa de liquidação e gráfico de uma cripto. Radar: squeeze, análise técnica, baleias e alertas. Ações: EUA, Brasil e Austrália. Carteira: as suas posições. Cada aba mostra o próprio guia na primeira vez.', 'Asset: liquidation map and chart of one crypto. Radar: squeezes, technicals, whales and alerts. Stocks: US, Brazil and Australia. Portfolio: your positions. Each tab shows its own guide the first time.')],
+    G_END],
+  ativo: [
+    ['#view .chips', gtx('Escolha a cripto', 'Pick a crypto'), gtx('As moedas mais negociadas e os seus favoritos. A seta mostra para que lado o mapa tem mais liquidação. Outro… abre qualquer moeda da Hyperliquid.', 'The most traded coins and your favorites. The arrow shows which side of the map holds more liquidations. Other… opens any coin on Hyperliquid.')],
+    [segOf('asub'), gtx('Quatro leituras', 'Four views'), gtx('Liquidez: mapa de liquidação estimado. Suportes e resistências: as zonas mais fortes. Gráfico: velas com as médias. SOPR: se quem vende está no lucro ou no prejuízo.', 'Liquidity: estimated liquidation map. Supports and resistances: the strongest zones. Chart: candles with the averages. SOPR: whether sellers are in profit or at a loss.')],
+    ['#view > .row .star', gtx('Favoritar', 'Favorite'), gtx('A estrela põe a moeda nos Favoritos do Início e na lista de squeeze do Radar.', 'The star adds the coin to the Home favorites and to the Radar squeeze list.')],
+    ['#pane > .card', gtx('Mapa de liquidação', 'Liquidation map'), gtx('Barras à esquerda do preço são compras alavancadas que seriam liquidadas na queda; à direita, vendas liquidadas na alta. Toque numa barra para ver o valor e a chance de o preço chegar lá. 1 dia ou 1 semana muda o horizonte.', 'Bars left of the price are leveraged longs that would be liquidated on a drop; on the right, shorts liquidated on a rise. Tap a bar for the amount and the chance of price getting there. 1 day or 1 week changes the horizon.')],
+    G_END],
+  radar: [
+    [segOf('rsub'), gtx('Quatro listas', 'Four lists'), gtx('Squeeze: moedas com chance de liquidação em massa hoje. Análise técnica: as 200 maiores com tendência, RSI e médias. Baleias: posições abertas das maiores carteiras da Hyperliquid. Alertas: tudo o que saiu do normal.', 'Squeeze: coins likely to see mass liquidations today. Technicals: the top 200 with trend, RSI and averages. Whales: open positions of the largest Hyperliquid wallets. Alerts: everything out of the ordinary.')],
+    ['#pane > .card', gtx('A lista', 'The list'), gtx('Toque numa linha para abrir o detalhe. Os números são estimativas para dar contexto; nada aqui prevê a direção do preço.', 'Tap a row to open the detail. The numbers are estimates for context; nothing here predicts price direction.')],
+    G_END],
+  acoes: [
+    [segOf('mkt'), gtx('Mercado', 'Market'), gtx('Escolha EUA, Brasil ou Austrália.', 'Choose US, Brazil or Australia.')],
+    [segOf('ssub'), gtx('Destaques ou setores', 'Highlights or sectors'), gtx('Destaques: maiores altas, maiores baixas e maior volume do dia. Setores: mapa de calor dos setores em 1 dia, 1 semana ou 1 mês; toque num setor para ver as ações dele.', 'Highlights: top gainers, top losers and highest volume of the day. Sectors: a heat map over 1 day, 1 week or 1 month; tap a sector to see its stocks.')],
+    ['#idx', gtx('Índices e dólar', 'Indices and the dollar'), gtx('Toque num índice para ver todas as ações dele, ou no dólar para o gráfico com suportes e resistências.', 'Tap an index to see all its stocks, or the dollar for the chart with supports and resistances.')],
+    ['#pane > .two, #pane > .card', gtx('Ficha da ação', 'Stock sheet'), gtx('Toque numa ação para abrir a ficha: preço justo (P/L), resultados, próximo balanço e analistas. Na ficha, o botão da balança inclui a ação na comparação lado a lado, até 5 ações.', 'Tap a stock to open its sheet: fair value (P/E), results, next earnings and analysts. On the sheet, the scales button adds the stock to the side by side comparison, up to 5 stocks.')],
+    G_END],
+  port: [
+    [segOf('cur'), gtx('Moeda', 'Currency'), gtx('Mostra a carteira inteira em dólar, real ou dólar australiano.', 'Shows the whole portfolio in US dollars, reais or Australian dollars.')],
+    ['#ptot', gtx('Totais', 'Totals'), gtx('Valor total, resultado sobre o custo e a variação de hoje.', 'Total value, gain or loss over cost and today\'s move.')],
+    [cardOf('#ptab'), gtx('Posições', 'Positions'), gtx('Valor, resultado e peso de cada posição. O lápis edita a quantidade e o preço médio; o X remove.', 'Value, gain or loss and weight of each position. The pencil edits quantity and average price; the X removes it.')],
+    [cardOf('#pk'), gtx('Add position', 'Add a position'), gtx('Escolha o tipo, digite o código, a quantidade e o preço médio. As posições ficam gravadas só neste aparelho.', 'Choose the type, then type the ticker, quantity and average price. Positions are stored on this device only.')],
+    G_END],
+};
+const GT = { on: false, tab: '', steps: [], i: 0 };
+const gEl = s => { const t = typeof s[0] === 'function' ? s[0]() : $(s[0]); if (!t) return null; const r = t.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? t : null; };
+function guideStart(tab) {
+  const steps = (GUIDES[tab] || []).filter(gEl); if (!steps.length) return;
+  Object.assign(GT, { on: true, tab, steps, i: 0 }); guideSeen(tab);
+  const el = $('#guide'); el.hidden = false;
+  el.innerHTML = `<div class="gshade"></div><div class="ghole"></div><div class="gpop" role="dialog" aria-modal="true" aria-labelledby="gT"><h4 id="gT"></h4><p></p><div class="gbar"><span class="gn num"></span><button class="btn ghost sm" data-g="close">${gtx('Fechar', 'Close')}</button><button class="btn ghost sm" data-g="back">${gtx('Voltar', 'Back')}</button><button class="btn sm" data-g="next"></button></div></div>`;
+  el.onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; e.stopPropagation(); b.dataset.g === 'close' ? guideEnd() : guideGo(b.dataset.g === 'next' ? 1 : -1); };
+  document.addEventListener('keydown', guideKey, true); window.addEventListener('scroll', guidePlace, true); window.addEventListener('resize', guidePlace);
+  guideShow();
+}
+function guideKey(e) { if (!GT.on) return; if (e.key === 'Escape') { e.stopPropagation(); guideEnd(); } else if (e.key === 'ArrowRight') guideGo(1); else if (e.key === 'ArrowLeft') guideGo(-1); }
+function guideGo(d) { const n = GT.i + d; if (n < 0) return; if (n >= GT.steps.length) return guideEnd(); GT.i = n; guideShow(); }
+function guideEnd() { GT.on = false; const el = $('#guide'); el.hidden = true; el.innerHTML = ''; el.onclick = null; document.removeEventListener('keydown', guideKey, true); window.removeEventListener('scroll', guidePlace, true); window.removeEventListener('resize', guidePlace); }
+function guideShow() {
+  const s = GT.steps[GT.i], el = $('#guide'), t = gEl(s);
+  if (!t) return GT.i < GT.steps.length - 1 ? guideGo(1) : guideEnd();
+  el.querySelector('h4').textContent = s[1]; el.querySelector('.gpop p').textContent = s[2];
+  el.querySelector('.gn').textContent = (GT.i + 1) + ' / ' + GT.steps.length;
+  el.querySelector('[data-g="back"]').disabled = GT.i === 0;
+  el.querySelector('[data-g="next"]').textContent = GT.i === GT.steps.length - 1 ? gtx('Concluir', 'Done') : gtx('Próximo', 'Next');
+  const r = t.getBoundingClientRect(), fixed = !!t.closest('nav.tabs, header.top');
+  if (!fixed && (r.top < 70 || r.bottom > innerHeight - 80)) window.scrollTo(0, Math.max(0, scrollY + r.top - (r.height > innerHeight * .45 ? 70 : (innerHeight - r.height) / 3)));
+  guidePlace(); el.querySelector('[data-g="next"]').focus({ preventScroll: true });
+}
+function guidePlace() {
+  if (!GT.on) return; const el = $('#guide'), t = gEl(GT.steps[GT.i]); if (!t) return;
+  const r = t.getBoundingClientRect(), pad = 5, W = innerWidth, H = innerHeight;
+  const top = Math.max(4, r.top - pad), left = Math.max(4, r.left - pad), bottom = Math.min(H - 4, r.bottom + pad), right = Math.min(W - 4, r.right + pad);
+  Object.assign(el.querySelector('.ghole').style, { top: top + 'px', left: left + 'px', width: Math.max(0, right - left) + 'px', height: Math.max(0, bottom - top) + 'px' });
+  const p = el.querySelector('.gpop'), pw = p.offsetWidth, ph = p.offsetHeight;
+  const y = bottom + 12 + ph <= H - 8 ? bottom + 12 : top - 12 - ph >= 8 ? top - 12 - ph : H - ph - 12;
+  p.style.top = Math.max(8, y) + 'px'; p.style.left = Math.min(Math.max(12, left), W - pw - 12) + 'px';
+}
+
+function guideSeenList() { try { return JSON.parse(localStorage.getItem(GKEY) || '[]'); } catch (e) { return null; } }
+function guideSeen(tab) { try { const l = guideSeenList() || []; if (!l.includes(tab)) { l.push(tab); localStorage.setItem(GKEY, JSON.stringify(l)); } } catch (e) { } }
+function guideAuto(tk) {
+
+  const l = guideSeenList(); if (!l || l.includes(S.tab) || GT.on || S.failed || !$('#sheet').hidden || S.index || S.sector) return;
+  const tab = S.tab; setTimeout(() => { if (live(tk) && S.tab === tab && !GT.on && !S.failed && $('#sheet').hidden && !(guideSeenList() || [tab]).includes(tab)) guideStart(tab); }, 450);
+}
+
+
 const ACT = {
   go(d) { if (d.coin) { S.coin = d.coin; S.selPx = null; } if (d.sub) S.sub[d.tab] = d.sub; if (d.mkt) { S.mkt = d.mkt; S.sector = null; } S.index = null; closeSheet(); setTab(d.tab); },
   alert(d, el) { const a = (el.closest('section')._alerts || [])[+d.i]; if (!a) return; a.go[0] === 'coin' ? openCoin(a.go[1]) : ACT.go({ tab: a.go[0], sub: a.go[1], coin: a.go[2] }); },
@@ -1638,7 +1740,7 @@ const ACT = {
   taapply() { const v = id => $('#' + id).value; Object.assign(S.taF, { sent: v('f_sent'), rsi: v('f_rsi'), ma: v('f_ma'), fav: v('f_fav') === 'true', flip: v('f_flip') === 'true', sort: v('f_sort') }); S.taN = 40; closeSheet(); render(); },
   async whrank(d, el) { const m = $('#whmsg'); el.disabled = true; m.textContent = 'Downloading the ranking (about 40 MB)…'; try { await refreshWhaleRank(); render(); } catch (e) { m.textContent = 'Could not download the ranking right now. Kept the current list.'; el.disabled = false; } },
   cur(d) { LS.cur = d.v; save(); document.querySelectorAll('[data-act="cur"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.v)); paintPort(); },
-  search() { sheetSearch(); },
+  search() { sheetSearch(); }, guide() { closeSheet(); guideStart(S.tab); },
   async tklookup(d) { const m = $('#gmsg'); if (m) m.textContent = 'Looking up ' + d.tk + '…'; let r = null; try { r = await stockByTicker(d.mkt, d.tk); } catch (e) { } if (!r) { if (m) m.textContent = 'Could not find ' + d.tk + (d.mkt === 'br' ? ' on B3.' : d.mkt === 'au' ? ' on the ASX.' : ' on US exchanges.'); return; } if (D.stocks[d.mkt] && !D.stocks[d.mkt].rows.some(x => x.tv === r.tv)) D.stocks[d.mkt].rows.push(r); openStock(r.tv, d.mkt); },
   padd() { portAdd(); }, pdel(d) { LS.port = LS.port.filter(p => p.id !== d.id); save(); paintPort(); },
 };
