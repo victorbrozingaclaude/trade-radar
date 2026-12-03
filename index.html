@@ -136,6 +136,9 @@ input.q[type="search"]{-webkit-appearance:none; appearance:none}
 .ixv{font-size:17px} .ixv span{font-size:13.5px; margin-left:4px}
 .legend i.dash{background:none; border-top:2px dashed var(--ink); height:0; width:14px; border-radius:0; vertical-align:3px}
 @media (max-width:520px){ #idx .kpi:last-child:nth-child(odd){grid-column:1/-1} }
+
+.kpi.f h3{white-space:normal; overflow:visible; line-height:1.3}
+@media (max-width:520px){ #skf .kpi.f:last-child:nth-child(odd){grid-column:1/-1} }
 h3.sep{color:var(--c); border-bottom:1px solid var(--line); padding-bottom:6px; margin-top:4px}
 .kpi.wide{grid-column:1/-1}
 .sq small{white-space:normal!important}
@@ -818,6 +821,15 @@ async function stockByTicker(mkt, tk) {
   return j.data.length ? stockRow(j.data[0], mkt) : null;
 }
 
+const FCOLS = ['price_earnings_ttm', 'price_book_fq', 'enterprise_value_ebitda_ttm', 'dividends_yield_current', 'market_cap_basic', 'total_revenue_ttm', 'total_revenue_yoy_growth_ttm', 'net_income_ttm', 'net_income_yoy_growth_ttm', 'gross_margin_ttm', 'net_margin_ttm', 'return_on_equity_fq', 'debt_to_equity_fq', 'total_debt_fq', 'free_cash_flow_ttm', 'earnings_per_share_diluted_ttm', 'earnings_release_next_date', 'earnings_release_date', 'earnings_per_share_forecast_next_fq', 'revenue_forecast_next_fq', 'recommendation_mark', 'recommendation_total', 'recommendation_buy', 'recommendation_over', 'recommendation_hold', 'recommendation_under', 'recommendation_sell', 'price_target_average', 'price_target_high', 'price_target_low'];
+const FKEY = ['pe', 'pb', 'evE', 'dy', 'cap', 'rev', 'revG', 'ni', 'niG', 'gm', 'nm', 'roe', 'de', 'debt', 'fcf', 'eps', 'next', 'last', 'epsF', 'revF', 'rec', 'nAn', 'buy', 'over', 'hold', 'under', 'sell', 'pt', 'ptHi', 'ptLo'];
+async function tvFund(tvs, mkt) {
+  const F = D.fund || (D.fund = {}); if (fresh(F[tvs], 600000)) return F[tvs].f;
+  const j = await tv(mkt === 'us' ? 'america' : 'brazil', { columns: FCOLS, symbols: { tickers: [tvs] } }); if (!j.data.length) return null;
+  const f = {}; FKEY.forEach((k, i) => f[k] = j.data[0].d[i] == null || !isFinite(j.data[0].d[i]) ? null : j.data[0].d[i]);
+  F[tvs] = { t: Date.now(), f }; return f;
+}
+
 async function loadQuotes() {
   const tk = [...new Set([...LS.fav.s.map(f => f.tv), ...LS.port.filter(p => p.k !== 'c').map(p => p.tv)])]; if (!tk.length) return;
   if (fresh(D.quotesT, 25000)) return;
@@ -1275,6 +1287,55 @@ function paintAcoes(rows) {
   <div class="tiles">${secs.map(s => `<button class="tile" style="background:${colr(s.p)}" data-act="sector" data-k="${esc(s.k)}"><b>${SECT[s.k] || s.k}</b><span>${pc(s.p, 2)}</span></button>`).join('')}</div>
   <p class="foot">Average sector move weighted by company market cap, from the biggest gainer to the biggest loser. Tap a sector to see its stocks ranked by performance.</p></section>`;
 }
+
+function fundHtml(f, r, mkt) {
+  if (!f) return '';
+  const c = r.cur + ' ', has = v => v != null;
+  const xv = v => n1(v, v >= 100 ? 0 : 1) + 'x', pp = v => n1(v, 1) + '%';
+  const bigV = v => (v < 0 ? '−' : '') + c + (Math.abs(v) >= 1e12 ? n1(Math.abs(v) / 1e12, 2) + 'T' : Math.abs(v) >= 1e9 ? n1(Math.abs(v) / 1e9, 1) + 'B' : n1(Math.abs(v) / 1e6, 0) + 'M');
+  const K = (t, v, s, cls = '') => `<div class="kpi f"><h3>${t}</h3><div class="v ${cls}">${v}</div><div class="s">${s}</div></div>`;
+  const box = (t, items, foot) => items.length ? `<section class="card"><h3 class="sep">${t}</h3><div class="grid">${items.join('')}</div>${foot ? `<p class="foot">${foot}</p>` : ''}</section>` : '';
+
+  const peers = ((D.stocks[mkt] || {}).rows || []).filter(x => x.sector === r.sector && x.pe > 0 && x.tv !== r.tv).map(x => x.pe).sort((a, b) => a - b);
+  const med = peers.length >= 5 ? peers[Math.floor(peers.length / 2)] : null;
+  const loss = !has(f.pe) && has(f.eps) && f.eps < 0;
+
+  const val = [];
+  if (has(f.pe)) val.push(K('P/E', xv(f.pe), `12 months of profit would pay back the price in ~${Math.max(1, Math.round(f.pe))} years`));
+  else if (loss) val.push(K('P/E', 'Loss', 'the company lost money over the last 12 months, so P/E does not apply', 'down'));
+  if (has(f.pe) && med) { const d = f.pe / med - 1; val.push(K('Sector P/E', xv(med), `the stock is ${Math.abs(Math.round(d * 100))}% ${d >= 0 ? 'above' : 'below'} the median of ${peers.length} companies in the sector`, d >= 0 ? 'warn' : 'up')); }
+  if (has(f.pb)) val.push(K('P/B', xv(f.pb), f.pb < 1 ? 'price below the company book value' : 'price over the company book value'));
+  if (has(f.evE) && f.evE > 0) val.push(K('EV/EBITDA', xv(f.evE), 'company value, debt included, over operating cash generation'));
+  if (has(f.dy)) val.push(K('Dividend yield', pp(f.dy), f.dy > 0 ? '12 months of dividends over the price' : 'paid no dividends in 12 months'));
+  if (has(f.cap)) val.push(K('Market cap', bigV(f.cap), 'price times total shares'));
+
+  const res = [];
+  if (has(f.rev)) res.push(K('Revenue', bigV(f.rev), has(f.revG) ? `${pc(f.revG, 0)} in 1 year` : 'last 12 months'));
+  if (has(f.ni)) res.push(K(f.ni < 0 ? 'Net loss' : 'Net income', bigV(f.ni), has(f.niG) && f.ni > 0 ? `${pc(f.niG, 0)} in 1 year` : 'last 12 months', f.ni < 0 ? 'down' : ''));
+  if (has(f.nm)) res.push(K('Net margin', pp(f.nm), f.nm > 0 ? `out of every 100 in sales, ${Math.round(f.nm)} is profit` : 'the company spends more than it sells', f.nm < 0 ? 'down' : ''));
+  if (has(f.gm)) res.push(K('Gross margin', pp(f.gm), 'what is left from sales after the cost of the product'));
+  if (has(f.roe)) res.push(K('ROE', pp(f.roe), 'profit over the shareholders money in the company', f.roe < 0 ? 'down' : ''));
+  if (has(f.de)) res.push(K('Debt / equity', n1(f.de, 2), has(f.debt) ? `total debt of ${bigV(f.debt)}` : 'debt over equity', f.de > 2 ? 'warn' : ''));
+  if (has(f.fcf)) res.push(K('Free cash flow', bigV(f.fcf), f.fcf >= 0 ? 'cash left after investments' : 'the company burned cash over 12 months', f.fcf < 0 ? 'down' : ''));
+
+  const nx = [], now = Date.now();
+  if (has(f.next) && f.next * 1000 > now - 864e5) { const dd = Math.max(0, Math.ceil((f.next * 1000 - now) / 864e5)); nx.push(K('Date', dmy(f.next * 1000), (dd === 0 ? 'today' : dd === 1 ? 'tomorrow' : `in ${dd} days`) + (has(f.last) ? ` · the last one came out on ${dmy(f.last * 1000)}` : ''))); }
+  if (has(f.epsF)) nx.push(K('Expected EPS', c + fx(f.epsF), has(f.eps) ? `for the quarter; last 12 months was ${c}${fx(f.eps)}` : 'for the quarter'));
+  if (has(f.revF)) nx.push(K('Expected revenue', bigV(f.revF), 'for the quarter, analyst average'));
+
+  const an = [];
+  if (has(f.rec) && f.nAn) {
+    const lab = f.rec <= 1.5 ? ['Strong buy', 'up'] : f.rec <= 2.5 ? ['Buy', 'up'] : f.rec <= 3.5 ? ['Hold', 'warn'] : f.rec <= 4.5 ? ['Sell', 'down'] : ['Strong sell', 'down'];
+    an.push(K('Rating', lab[0], `${f.nAn} analysts: ${(f.buy || 0) + (f.over || 0)} buy, ${f.hold || 0} hold, ${(f.sell || 0) + (f.under || 0)} sell`, lab[1]));
+  }
+  if (has(f.pt) && r.px) { const up = (f.pt / r.px - 1) * 100; an.push(K('Average price target', c + fx(f.pt), `${pc(up, 0)} from the current price` + (has(f.ptLo) && has(f.ptHi) ? ` · range ${c}${fx(f.ptLo)} to ${c}${fx(f.ptHi)}` : ''), up >= 0 ? 'up' : 'down')); }
+
+  const out = box('Fair price?', val, med ? 'Sector P/E = median of the companies in the same sector in the loaded list.' : '')
+    + box('Results · last 12 months', res, '')
+    + box('Next earnings', nx, '')
+    + box('Analysts', an, 'Rating and price target are the average of the analysts covering the stock. Not a recommendation from the Radar.');
+  return out ? out + '<p class="foot">Source of company figures: TradingView, latest reported financials.</p>' : '';
+}
 async function openStock(tvs, mkt) {
   openSheet(loading());
   let r = findStock(tvs, mkt);
@@ -1293,10 +1354,12 @@ async function openStock(tvs, mkt) {
   <div class="row foot num" style="justify-content:space-between"><span>${c}${fx(r.lo52)}</span><span>${c}${fx(r.hi52)}</span></div>
   <div class="legend"><span><i style="background:var(--ink)"></i>price</span><span><i style="background:var(--info)"></i>SMA 20</span><span><i style="background:var(--warn)"></i>SMA 50</span><span><i style="background:${COL.violet}"></i>SMA 200</span></div>
   <div class="scroll"><table class="t tight"><tr><th>1D</th><th>1W</th><th>1M</th><th>3M</th><th>6M</th><th>1Y</th></tr><tr>${[r.d1, r.w1, r.m1, r.m3, r.m6, r.y1].map(v => `<td class="${pcl(v)}" style="text-align:right">${pc(v)}</td>`).join('')}</tr></table></div></section>
+  <div id="skf" style="display:flex;flex-direction:column;gap:12px"><p class="empty">Loading financials and analysts…</p></div>
   <div id="skz"><p class="empty">Working out the buy zones…</p></div>
   <div id="skchart"></div>
   <section class="card read"><h3 style="margin-top:0">Current read</h3><p>${momento}</p><h3>Where price stands</h3><p>${niveis}</p><h3>Strength of the move</h3><p>${forca}</p>${agenda ? `<h3>Profile</h3><p>${agenda}</p>` : ''}</section>
   <p class="foot">Source: TradingView, exchange-delayed quotes. The read is generated by fixed rules on the indicators, with no opinion.</p>`);
+  fillZones('skf', async () => fundHtml(await tvFund(tvs, mkt), r, mkt));
   fillZones('skz', async () => { const z = await tvLevels(tvs); return z ? zonesHtml(Core.buyZones(z.L, z.P), z.P, r.cur) : ''; });
   if (mkt === 'us') try {
     const d = cnd(await hlRaw({ type: 'candleSnapshot', req: { coin: 'xyz:' + r.sym, interval: '1d', startTime: Date.now() - 400 * 864e5, endTime: Date.now() } }));
