@@ -243,8 +243,9 @@ html{-webkit-text-size-adjust:100%; text-size-adjust:100%} body{touch-action:man
 .alert .sv.s2{background:var(--down)} .alert .sv.s0{background:var(--info)}
 .alert small{display:block; color:var(--muted); font-size:12.5px}
 
-#sheet{position:fixed; inset:0; z-index:50; background:rgba(3,6,12,.72); display:flex; justify-content:center; align-items:flex-end}
-.shin{background:var(--bg); border:1px solid var(--line); border-radius:16px 16px 0 0; width:100%; max-width:760px; max-height:94%; overflow-y:auto; overscroll-behavior:contain;
+
+#sheet{position:fixed; inset:0; z-index:50; background:rgba(3,6,12,.72); display:flex; justify-content:center; align-items:flex-end; padding-top:calc(16px + env(safe-area-inset-top,0px))}
+.shin{background:var(--bg); border:1px solid var(--line); border-radius:16px 16px 0 0; width:100%; max-width:760px; max-height:100%; overflow-y:auto; overscroll-behavior:contain;
   padding:14px max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px)); display:flex; flex-direction:column; gap:12px}
 .shhead{display:flex; align-items:center; gap:10px; position:sticky; top:-14px; background:var(--bg); padding:10px 0; margin-top:-10px; z-index:2}
 .x{margin-left:auto; background:var(--paper); border:1px solid var(--line); border-radius:8px; width:38px; height:38px; font-size:18px; flex:none}
@@ -1742,11 +1743,13 @@ function guideShow() {
 function guidePlace() {
   if (!GT.on) return; const el = $('#guide'), t = gEl(GT.steps[GT.i]); if (!t) return;
   const r = t.getBoundingClientRect(), pad = 5, W = innerWidth, H = innerHeight;
-  const top = Math.max(4, r.top - pad), left = Math.max(4, r.left - pad), bottom = Math.min(H - 4, r.bottom + pad), right = Math.min(W - 4, r.right + pad);
+
+  const sat = Math.max(0, (parseFloat(getComputedStyle($('header.top')).paddingTop) || 20) - 20);
+  const top = Math.max(4 + sat, r.top - pad), left = Math.max(4, r.left - pad), bottom = Math.min(H - 4, r.bottom + pad), right = Math.min(W - 4, r.right + pad);
   Object.assign(el.querySelector('.ghole').style, { top: top + 'px', left: left + 'px', width: Math.max(0, right - left) + 'px', height: Math.max(0, bottom - top) + 'px' });
   const p = el.querySelector('.gpop'), pw = p.offsetWidth, ph = p.offsetHeight;
-  const y = bottom + 12 + ph <= H - 8 ? bottom + 12 : top - 12 - ph >= 8 ? top - 12 - ph : H - ph - 12;
-  p.style.top = Math.max(8, y) + 'px'; p.style.left = Math.min(Math.max(12, left), W - pw - 12) + 'px';
+  const y = bottom + 12 + ph <= H - 8 ? bottom + 12 : top - 12 - ph >= 8 + sat ? top - 12 - ph : H - ph - 12;
+  p.style.top = Math.max(8 + sat, y) + 'px'; p.style.left = Math.min(Math.max(12, left), W - pw - 12) + 'px';
 }
 
 function guideSeenList() { try { return JSON.parse(localStorage.getItem(GKEY) || '[]'); } catch (e) { return null; } }
