@@ -411,7 +411,9 @@ const Core = (() => {
       if (!z) continue;
       const ch = hitProb(map.P, z.edge, map.sig, 24), chW = hitProb(map.P, z.edge, map.sig, 168);
       const dom = z.tiers.indexOf(Math.max(...z.tiers));
-      rows.push({ coin, side, z, ch, chW, excess: z.excess, disp: other > 0 ? own / other : 9.9, dom, level: squeezeLevel(ch, z.excess), score: ch * Math.min(z.excess, 4) });
+
+      const oz = side === 'S' ? map.zD : map.zU, opp = oz ? { lo: oz.lo, hi: oz.hi, dist: oz.dist, usd: oz.usd, ch: hitProb(map.P, oz.edge, map.sig, 24) } : null;
+      rows.push({ coin, side, z, ch, chW, excess: z.excess, disp: other > 0 ? own / other : 9.9, dom, level: squeezeLevel(ch, z.excess), score: ch * Math.min(z.excess, 4), opp });
     }
     return rows;
   }
@@ -1239,11 +1241,13 @@ async function paneSq(tk) {
   <div class="list">${sh.map((r, i) => { const o = D.coins[r.coin]; return `<button class="li" data-act="go" data-tab="ativo" data-sub="liq" data-coin="${r.coin}" style="align-items:flex-start"><span class="rk">${i + 1}</span><span class="nm sq"><b>${r.coin} <span class="num muted" style="font-size:12.5px">${fx(o.px)}</span></b>
   <small class="${r.side === 'S' ? 'up' : 'down'}" style="font-weight:600">${r.side === 'S' ? '▲ short squeeze (up)' : '▼ long squeeze (down)'}</small>
   <small class="num">layer ${fx(r.z.lo)} to ${fx(r.z.hi)} · ${pc(r.z.dist * 100)} · ${usd(r.z.usd)} est.</small>
+  <small class="num">${r.opp ? `other side: <span class="${r.side === 'S' ? 'down' : 'up'}">${r.side === 'S' ? '▼' : '▲'}</span> ${fx(r.opp.lo)} to ${fx(r.opp.hi)} · ${pc(r.opp.dist * 100)} · ${usd(r.opp.usd)} est. · odds ${p0(r.opp.ch)}` : 'other side: no concentrated cluster'}</small>
   <small>excess ${n1(r.excess)}x · imbalance ${n1(r.disp)}x · leverage ${TIER[r.dom]}</small>
   <small>funding ${pc(o.fund8, 4)} per 8 h${Math.abs(o.fund8) < .02 ? ' (normal)' : o.fund8 > 0 ? ' (longs paying)' : ' (shorts paying)'}</small></span>
   <span class="rt"><span class="pill l${r.level}">${LVL[r.level]}</span><b style="font-size:20px;margin-top:4px">${p0(r.ch)}</b><small class="muted">week ${p0(r.chW)}</small></span></button>`; }).join('')}</div>
   ${rows.length > 15 ? `<button class="btn ghost" data-act="sqall">${S.sqAll ? 'Show only the top 15' : 'See all ' + rows.length}</button>` : ''}
-  <p class="foot">List: the 15 coins with the most open interest on Hyperliquid plus your favorites. Odds = probability of price touching the layer within 24 h, from recent volatility. Excess = layer size versus a typical band on the map. Imbalance = liquidations on this side versus the opposite side. Leverage = the profile that dominates the layer (low up to 10x, mid 20x to 50x, high 100x). Everything is estimated; tap a row to open the map.</p></section>`;
+  <p class="foot">List: the 15 coins with the most open interest on Hyperliquid plus your favorites. Odds = probability of price touching the layer within 24 h, from recent volatility. Excess = layer size versus a typical band on the map. Imbalance = liquidations on this side versus the opposite side. Leverage = the profile that dominates the layer (low up to 10x, mid 20x to 50x, high 100x). Everything is estimated; tap a row to open the map.</p>
+  <p class="foot">Other side = the largest liquidation cluster on the opposite side of the same map, with its distance and the odds of price reaching it within 24 h. Compare both distances to see which cluster is closer. It is information only: it does not change the list order.</p></section>`;
   alerts();
 }
 function taFiltered() {
