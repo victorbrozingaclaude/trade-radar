@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#070b14">
@@ -68,11 +68,13 @@ button{cursor:pointer}
 
 header.top{position:sticky; top:0; z-index:20; background:rgba(7,11,20,.94); backdrop-filter:blur(8px); border-bottom:1px solid var(--line);
   padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px))}
-.topin{max-width:980px; margin:0 auto; display:flex; align-items:center; gap:10px}
-.brand{font-family:var(--f-display); font-weight:800; font-size:20px; letter-spacing:-.01em; margin:0; white-space:nowrap}
+
+.topin{max-width:980px; margin:0 auto; display:flex; align-items:center; gap:8px; height:36px; min-width:0}
+.brand{font-family:var(--f-display); font-weight:800; font-size:19px; line-height:1; letter-spacing:-.01em; margin:0; white-space:nowrap; flex:none}
 .brand i{font-style:normal; color:var(--c)}
-.stat{margin-left:auto; font-family:var(--f-mono); font-size:11.5px; color:var(--muted); display:flex; align-items:center; gap:6px; text-align:right}
-.x.srch{margin-left:0; display:grid; place-items:center} .x.srch svg{width:19px; height:19px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round}
+.stat{margin-left:auto; flex:0 1 auto; min-width:0; font-family:var(--f-mono); font-size:11.5px; line-height:1.2; color:var(--muted); display:flex; align-items:center; justify-content:flex-end; gap:6px; white-space:nowrap}
+.stat #statTxt{min-width:0; overflow:hidden; text-overflow:ellipsis}
+.x.srch{margin-left:0; display:grid; place-items:center; width:34px; height:34px} .x.srch svg{width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round}
 .stat .led{width:8px; height:8px; border-radius:50%; background:var(--up); flex:none}
 .stat.err .led{background:var(--down)} .stat.busy .led{background:var(--warn)}
 
@@ -219,7 +221,10 @@ table.t{border-collapse:collapse; width:100%; font-size:14px}
 .t.tight th,.t.tight td{padding:6px 3px; font-size:12.5px}
 .form{display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); align-items:end}
 .form label{font-size:12.5px; color:var(--muted); display:flex; flex-direction:column; gap:3px}
-.form input,.form select,input.q{background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:15px; width:100%; min-width:0}
+.form input,.form select,input.q{background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:16px; width:100%; min-width:0}
+
+input,select,textarea{font-size:16px !important}
+html{-webkit-text-size-adjust:100%; text-size-adjust:100%} body{touch-action:manipulation}
 .msg{font-size:13.5px; color:var(--warn)}
 .empty{color:var(--muted); font-size:14.5px; padding:6px 0}
 .alert{display:flex; gap:10px; align-items:flex-start; padding:9px 2px; border-top:1px solid var(--line); background:none; border-inline:0; border-bottom:0; width:100%; text-align:left; font-size:14.5px; line-height:1.35}
@@ -236,7 +241,7 @@ table.t{border-collapse:collapse; width:100%; font-size:14px}
 @media (min-width:760px){ #sheet{align-items:center} .shin{border-radius:16px; max-height:90%} .two{display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start} }
 @media (prefers-reduced-motion:no-preference){ .led{transition:background .3s} }
 
-.x.gbtn{width:30px; height:30px; border-radius:50%; font:700 15px var(--f-display); color:var(--muted)}
+.x.gbtn{width:34px; height:34px; border-radius:50%; font:700 15px var(--f-display); color:var(--muted)}
 #guide{position:fixed; inset:0; z-index:70}
 #guide .gshade{position:fixed; inset:0}
 #guide .ghole{position:fixed; border-radius:12px; box-shadow:0 0 0 2px var(--c),0 0 0 9999px rgba(2,5,11,.74); pointer-events:none}
@@ -246,8 +251,8 @@ table.t{border-collapse:collapse; width:100%; font-size:14px}
 #guide .gbar{display:flex; align-items:center; gap:6px} #guide .gn{font-size:12px; color:var(--muted); margin-right:auto}
 #guide .btn:disabled{opacity:.35}
 /* ===== app Trade Radar ===== */
-.brand{display:flex; align-items:center; gap:8px}
-.brand .applogo{width:26px; height:26px; border-radius:7px; flex:none}
+.brand{display:flex; align-items:center; gap:7px}
+.brand .applogo{width:24px; height:24px; border-radius:6px; flex:none}
 body{-webkit-tap-highlight-color:transparent}
 </style>
 </head>
@@ -702,7 +707,7 @@ const D = { coins: {}, top: [], tv: null, idx: {}, ix: {}, fx: null, fng: null, 
 
 
 let busy = 0;
-function stat() { const el = $('#stat'), e = Object.keys(D.errs); el.className = 'stat' + (e.length ? ' err' : busy ? ' busy' : ''); $('#statTxt').textContent = e.length ? 'no response: ' + e.join(', ') : busy ? 'updating' : 'live ' + new Date().toLocaleTimeString('en-US'); }
+function stat() { const el = $('#stat'), e = Object.keys(D.errs); el.className = 'stat' + (e.length ? ' err' : busy ? ' busy' : ''); $('#statTxt').textContent = el.title = e.length ? 'no response: ' + e.join(', ') : busy ? 'updating' : 'live ' + new Date().toLocaleTimeString('en-US'); }
 async function track(src, fn) { busy++; stat(); try { const r = await fn(); delete D.errs[src]; return r; } catch (e) { D.errs[src] = 1; throw e; } finally { busy--; stat(); } }
 
 
