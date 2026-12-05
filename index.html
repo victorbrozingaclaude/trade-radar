@@ -156,6 +156,15 @@ table.cmp th,table.cmp td{text-align:center; white-space:normal; min-width:78px}
 
 .kpi.f h3{white-space:normal; overflow:visible; line-height:1.3}
 @media (max-width:520px){ #skf .kpi.f:last-child:nth-child(odd){grid-column:1/-1} }
+
+.foldh{display:flex; align-items:center; gap:10px; cursor:pointer; user-select:none; -webkit-user-select:none; min-height:32px}
+.foldh h2{flex:1; min-width:0}
+.foldh .chev{width:20px; height:20px; flex:none; stroke:var(--muted); fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; transition:transform .2s}
+.card.closed .chev{transform:rotate(-90deg)}
+.card.closed > .foldc{display:none}
+.foldc{display:flex; flex-direction:column; gap:10px}
+.fsum{display:flex; flex-direction:column; align-items:flex-end; gap:1px; font-size:12px; color:var(--muted); text-align:right; white-space:nowrap}
+.fsum b{font-size:14px; color:var(--ink)} .fsum b.up{color:var(--up)} .fsum b.down{color:var(--down)} .fsum span{font-size:12px}
 h3.sep{color:var(--c); border-bottom:1px solid var(--line); padding-bottom:6px; margin-top:4px}
 .kpi.wide{grid-column:1/-1}
 .sq small{white-space:normal!important}
@@ -1558,14 +1567,18 @@ const rate = c => c === 'USD' ? 1 : c === 'BRL' ? (D.idx.USDBRL || {}).px : (D.i
 const conv = (v, from, to) => { const a = rate(from), b = rate(to); return a && b ? v / a * b : null; };
 const money = (v, c) => v == null ? '–' : CUR[c] + ' ' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 async function vPort(tk) {
-  view.innerHTML = `<div class="row"><h1 class="grow">My portfolio</h1>${seg('cur', LS.cur, [['USD', '$'], ['BRL', 'R$'], ['AUD', 'A$']], 1)}</div><div id="ptot" class="grid"></div><section class="card"><h2>Spot Positions</h2><div id="ptab">${loading()}</div></section>
-  <section class="card"><h2>Futures Positions</h2><div id="pfut">${loading()}</div></section>
-  <section class="card"><h2>Add position</h2><div class="form"><label>Market<select id="pt"><option value="s">Spot</option><option value="f">Futures</option></select></label><label>Type<select id="pk"><option value="c">Crypto</option><option value="us">US stock</option><option value="br">Brazil stock</option><option value="au">Australia stock</option></select></label><label>Ticker<input id="psym" placeholder="BTC, AAPL, PETR4, BHP" autocapitalize="characters" autocomplete="off"></label><label class="fut" style="display:none">Side<select id="pside"><option value="L">Long (buy)</option><option value="S">Short (sell)</option></select></label><label class="fut" style="display:none">Leverage<input id="plev" inputmode="decimal" placeholder="10" autocomplete="off"></label><label>Quantity<input id="pq" inputmode="decimal" placeholder="0.5"></label><label><span id="ppml">Average price</span><input id="ppm" inputmode="decimal" placeholder="in the asset currency"></label><button class="btn" data-act="padd">Add</button></div><p class="msg" id="pmsg"></p>
+  view.innerHTML = `<div class="row"><h1 class="grow">My portfolio</h1>${seg('cur', LS.cur, [['USD', '$'], ['BRL', 'R$'], ['AUD', 'A$']], 1)}</div><div id="ptot" class="grid"></div><section class="card${foldShut('s') ? ' closed' : ''}">${foldHead('s', '<h2>Spot Positions</h2>')}<div class="foldc"><div id="ptab">${loading()}</div></div></section>
+  <section class="card${foldShut('f') ? ' closed' : ''}">${foldHead('f', '<h2>Futures Positions</h2><span class="fsum" id="pfsum"></span>')}<div class="foldc"><div id="pfut">${loading()}</div></div></section>
+  <section class="card closed" id="cadd">${foldHead('a', '<h2>Add position</h2>')}<div class="foldc"><div class="form"><label>Market<select id="pt"><option value="s">Spot</option><option value="f">Futures</option></select></label><label>Type<select id="pk"><option value="c">Crypto</option><option value="us">US stock</option><option value="br">Brazil stock</option><option value="au">Australia stock</option></select></label><label>Ticker<input id="psym" placeholder="BTC, AAPL, PETR4, BHP" autocapitalize="characters" autocomplete="off"></label><label class="fut" style="display:none">Side<select id="pside"><option value="L">Long (buy)</option><option value="S">Short (sell)</option></select></label><label class="fut" style="display:none">Leverage<input id="plev" inputmode="decimal" placeholder="10" autocomplete="off"></label><label>Quantity<input id="pq" inputmode="decimal" placeholder="0.5"></label><label><span id="ppml">Average price</span><input id="ppm" inputmode="decimal" placeholder="in the asset currency"></label><button class="btn" data-act="padd">Add</button></div><p class="msg" id="pmsg"></p>
   <p class="foot">Average price in US dollars for crypto and US stocks, in reais for Brazilian stocks and in Australian dollars for Australian stocks. Positions are saved on this device only and prices refresh every 30 seconds.</p>
-  <p class="foot">Futures: PnL is (current price minus entry price) times quantity, reversed for shorts, and the % is on margin (entry value divided by leverage). Fees and funding are not included. The totals at the top are spot only.</p></section>`;
+  <p class="foot">Futures: PnL is (current price minus entry price) times quantity, reversed for shorts, and the % is on margin (entry value divided by leverage). Fees and funding are not included. The totals at the top are spot only. Total position = size of all trades at the current price; overall PnL = sum of all trades' PnL, with the % on the sum of margins.</p></div></section>`;
   $('#pt').onchange = portMode;
   await Promise.allSettled([loadMeta(), loadTV(), loadIdx(), loadQuotes()]); if (!live(tk)) return; paintPort();
 }
+
+const CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+const foldShut = k => !!(LS.fold || {})[k];
+const foldHead = (k, inner) => `<div class="foldh" data-act="fold" data-k="${k}" role="button" tabindex="0" aria-expanded="${k === 'a' ? false : !foldShut(k)}">${inner}${CHEV}</div>`;
 
 function portMode() {
   const f = $('#pt').value === 'f'; document.querySelectorAll('.form .fut').forEach(l => l.style.display = f ? '' : 'none');
@@ -1588,10 +1601,14 @@ function paintPort() {
 function futRows() {
   return LS.port.filter(p => p.f).map(p => { const nat = p.k === 'c' ? 'USD' : mkOf(p.k).ccy, px = p.k === 'c' ? coinPx(p.sym) : (D.quotes[p.tv] || {}).px, chg = p.k === 'c' ? coinChg(p.sym) : (D.quotes[p.tv] || {}).chg;
     const pl = px != null ? (px - p.pm) * p.q * (p.side === 'S' ? -1 : 1) : null, margin = p.pm * p.q / p.lev;
-    return { ...p, nat, px, chg, pl, plC: pl != null ? conv(pl, nat, LS.cur) : null, roe: pl != null && margin ? pl / margin * 100 : null }; });
+    return { ...p, nat, px, chg, pl, plC: pl != null ? conv(pl, nat, LS.cur) : null, roe: pl != null && margin ? pl / margin * 100 : null,
+      sizeC: px != null ? conv(px * p.q, nat, LS.cur) : null, marginC: conv(margin, nat, LS.cur) }; });
 }
 function paintFut() {
   const el = $('#pfut'); if (!el) return; const R = futRows(), c = LS.cur;
+
+  const ok = R.filter(r => r.plC != null && r.sizeC != null && r.marginC != null), plT = Core.sum(ok.map(r => r.plC)), mgT = Core.sum(ok.map(r => r.marginC));
+  $('#pfsum').innerHTML = ok.length ? `<small>Total position <b class="num">${money(Core.sum(ok.map(r => r.sizeC)), c)}</b></small><small>Overall PnL <b class="num ${pcl(plT)}">${money(plT, c)}</b> <span class="num ${pcl(plT)}">${mgT ? pc(plT / mgT * 100) : ''}</span></small>` : '';
   el.innerHTML = R.length ? `<div class="list">${R.map(r => `<div class="li"><button class="li" style="border:0;padding:0" data-act="${r.k === 'c' ? 'coin' : 'stock'}" data-sym="${esc(r.sym)}" data-tv="${esc(r.tv || '')}" data-mkt="${r.k}"><span class="nm sq"><b>${esc(r.sym)} <span class="num muted" style="font-size:12.5px">${fx(r.px)} <span class="${pcl(r.chg)}">${pc(r.chg)}</span></span></b><small><span class="${r.side === 'S' ? 'down' : 'up'}" style="font-weight:600">${r.side === 'S' ? 'Short' : 'Long'} ${n1(r.lev, r.lev % 1 ? 1 : 0)}x</span> · ${r.q.toLocaleString('en-US', { maximumFractionDigits: 6 })} units · entry ${fx(r.pm)}</small></span><span class="rt"><b class="${pcl(r.pl)}">${money(r.plC, c)}</b><small class="${pcl(r.pl)}">${pc(r.roe)}</small></span></button><span class="acts"><button class="btn ghost sm ic" data-act="pedit" data-id="${r.id}" aria-label="Edit ${esc(r.sym)}"><svg viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5l-4-4L4 16zM13 7l4 4"/></svg></button><button class="btn ghost sm ic" data-act="pdel" data-id="${r.id}" aria-label="Remove ${esc(r.sym)}">✕</button></span></div>`).join('')}</div>`
     : '<p class="empty">No futures positions. To add one, choose Futures under Market in the form below.</p>';
 }
@@ -1684,9 +1701,9 @@ const GUIDES = {
   port: [
     [segOf('cur'), gtx('Moeda', 'Currency'), gtx('Mostra a carteira inteira em dólar, real ou dólar australiano.', 'Shows the whole portfolio in US dollars, reais or Australian dollars.')],
     ['#ptot', gtx('Totais', 'Totals'), gtx('Valor total, resultado sobre o custo e a variação de hoje, só das posições spot.', 'Total value, gain or loss over cost and today\'s move, spot positions only.')],
-    [cardOf('#ptab'), gtx('Posições spot', 'Spot positions'), gtx('Valor, resultado e peso de cada posição. O lápis edita a quantidade e o preço médio; o X remove.', 'Value, gain or loss and weight of each position. The pencil edits quantity and average price; the X removes it.')],
-    [cardOf('#pfut'), gtx('Posições em futuros', 'Futures positions'), gtx('Cada trade mostra o lado, a alavancagem e o resultado agora, em valor e em % sobre a margem. Não entra nos totais.', 'Each trade shows the side, leverage and current PnL, in value and as % of margin. It is not added to the totals.')],
-    [cardOf('#pk'), gtx('Add position', 'Add a position'), gtx('Escolha Spot ou Futuros, o tipo, o código, a quantidade e o preço. Em Futuros aparecem o lado (Long ou Short) e a alavancagem. As posições ficam gravadas só neste aparelho.', 'Choose Spot or Futures, the type, ticker, quantity and price. Futures adds the side (Long or Short) and leverage. Positions are stored on this device only.')],
+    [cardOf('#ptab'), gtx('Posições spot', 'Spot positions'), gtx('Valor, resultado e peso de cada posição. O lápis edita a quantidade e o preço médio; o X remove. Toque no título para minimizar ou abrir o bloco.', 'Value, gain or loss and weight of each position. The pencil edits quantity and average price; the X removes it. Tap the title to collapse or expand the block.')],
+    [cardOf('#pfut'), gtx('Posições em futuros', 'Futures positions'), gtx('Cada trade mostra o lado, a alavancagem e o resultado agora, em valor e em % sobre a margem. Ao lado do título: a posição total e o PL geral de todos os trades. Não entra nos totais do spot.', 'Each trade shows the side, leverage and current PnL, in value and as % of margin. Next to the title: total position and overall PnL of all trades. It is not added to the spot totals.')],
+    [cardOf('#pk'), gtx('Add position', 'Add a position'), gtx('Fica minimizado: toque no título para abrir. Escolha Spot ou Futuros, o tipo, o código, a quantidade e o preço. Em Futuros aparecem o lado (Long ou Short) e a alavancagem. As posições ficam gravadas só neste aparelho.', 'Starts collapsed: tap the title to open it. Choose Spot or Futures, the type, ticker, quantity and price. Futures adds the side (Long or Short) and leverage. Positions are stored on this device only.')],
     G_END],
 };
 const GT = { on: false, tab: '', steps: [], i: 0 };
@@ -1772,6 +1789,7 @@ const ACT = {
   cur(d) { LS.cur = d.v; save(); document.querySelectorAll('[data-act="cur"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.v)); paintPort(); },
   search() { sheetSearch(); }, guide() { closeSheet(); guideStart(S.tab); },
   async tklookup(d) { const m = $('#gmsg'); if (m) m.textContent = 'Looking up ' + d.tk + '…'; let r = null; try { r = await stockByTicker(d.mkt, d.tk); } catch (e) { } if (!r) { if (m) m.textContent = 'Could not find ' + d.tk + (d.mkt === 'br' ? ' on B3.' : d.mkt === 'au' ? ' on the ASX.' : ' on US exchanges.'); return; } if (D.stocks[d.mkt] && !D.stocks[d.mkt].rows.some(x => x.tv === r.tv)) D.stocks[d.mkt].rows.push(r); openStock(r.tv, d.mkt); },
+  fold(d, el) { const shut = el.closest('.card').classList.toggle('closed'); el.setAttribute('aria-expanded', !shut); if (d.k !== 'a') { LS.fold = { ...(LS.fold || {}), [d.k]: shut }; save(); } },
   padd() { portAdd(); }, pdel(d) { LS.port = LS.port.filter(p => p.id !== d.id); save(); paintPort(); },
 };
 document.addEventListener('click', e => {
@@ -1779,7 +1797,7 @@ document.addEventListener('click', e => {
   if (e.target.id === 'sheet') { closeSheet(); return; }
   const el = e.target.closest('[data-act]'); if (el && ACT[el.dataset.act]) { e.preventDefault(); ACT[el.dataset.act](el.dataset, el); }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.foldh')) { e.preventDefault(); e.target.click(); } });
 window.addEventListener('online', () => { S.failed = false; render(); });
 let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { redraw && redraw(); redrawSheet && redrawSheet(); }, 150); });
 
