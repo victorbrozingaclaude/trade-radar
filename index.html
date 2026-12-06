@@ -7,6 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#070b14">
 <title>Trade Radar</title>
+<script>try { if (localStorage.getItem('tradeRadar.lang') === 'pt') location.replace('pt.html' + location.hash); } catch (e) { }</script>
 <meta name="description" content="Pocket crypto and stocks radar: liquidity, squeeze, support and resistance, whales, sectors and portfolio.">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Trade Radar">
@@ -75,6 +76,16 @@ header.top{position:sticky; top:0; z-index:20; background:rgba(7,11,20,.94); bac
 .stat{margin-left:auto; flex:0 1 auto; min-width:0; font-family:var(--f-mono); font-size:11.5px; line-height:1.2; color:var(--muted); display:flex; align-items:center; justify-content:flex-end; gap:6px; white-space:nowrap}
 .stat #statTxt{min-width:0; overflow:hidden; text-overflow:ellipsis}
 .x.srch{margin-left:0; display:grid; place-items:center; width:34px; height:34px} .x.srch svg{width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round}
+
+.lng{display:flex; flex:none; height:34px; padding:3px; gap:2px; border:1px solid var(--line); border-radius:17px; background:var(--paper)}
+.lng a{display:grid; place-items:center; min-width:26px; padding:0 3px; border-radius:14px; font:700 11px/1 var(--f-mono); letter-spacing:.04em; color:var(--muted); text-decoration:none}
+.lng a[aria-current="true"]{background:var(--c); color:#070b14}
+.stat .stn{display:none}
+
+@media (max-width:430px){
+  .topin{gap:6px} .brand{font-size:17px} .stat .stw{display:none} .stat .stn{display:inline}
+  header .x.srch{width:32px; height:32px} .lng{height:32px; padding:2px} .lng a{min-width:24px; padding:0 2px}
+}
 .stat .led{width:8px; height:8px; border-radius:50%; background:var(--up); flex:none}
 .stat.err .led{background:var(--down)} .stat.busy .led{background:var(--warn)}
 
@@ -274,6 +285,7 @@ body{-webkit-tap-highlight-color:transparent}
   <div class="stat" id="stat"><span id="statTxt">loading</span><span class="led"></span></div>
   <button class="x srch gbtn" id="guideBtn" data-act="guide" aria-label="User guide" title="User guide">?</button>
   <button class="x srch" data-act="search" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></button>
+  <div class="lng" id="lng" role="group" aria-label="Language"><a href="#" data-act="lang" data-v="pt" lang="pt" aria-current="true" title="Português">PT</a><a href="#" data-act="lang" data-v="en" lang="en" aria-current="false" title="English">EN</a></div>
 </div></header>
 <main id="view"></main>
 <nav class="tabs" aria-label="Sections"><div class="tabsin">
@@ -720,7 +732,10 @@ const D = { coins: {}, top: [], tv: null, idx: {}, ix: {}, fx: null, fng: null, 
 
 
 let busy = 0;
-function stat() { const el = $('#stat'), e = Object.keys(D.errs); el.className = 'stat' + (e.length ? ' err' : busy ? ' busy' : ''); $('#statTxt').textContent = el.title = e.length ? 'no response: ' + e.join(', ') : busy ? 'updating' : 'live ' + new Date().toLocaleTimeString('en-US'); }
+function stat() { const el = $('#stat'), e = Object.keys(D.errs); el.className = 'stat' + (e.length ? ' err' : busy ? ' busy' : ''); const st = $('#statTxt'); if (e.length || busy) { st.textContent = el.title = e.length ? 'no response: ' + e.join(', ') : 'updating'; return; }
+
+  const d = new Date(), full = 'live ' + d.toLocaleTimeString('en-US'); el.title = full;
+  st.innerHTML = '<span class="stw">' + full + '</span><span class="stn">' + d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }) + '</span>'; }
 async function track(src, fn) { busy++; stat(); try { const r = await fn(); delete D.errs[src]; return r; } catch (e) { D.errs[src] = 1; throw e; } finally { busy--; stat(); } }
 
 
@@ -1806,6 +1821,14 @@ const ACT = {
   async tklookup(d) { const m = $('#gmsg'); if (m) m.textContent = 'Looking up ' + d.tk + '…'; let r = null; try { r = await stockByTicker(d.mkt, d.tk); } catch (e) { } if (!r) { if (m) m.textContent = 'Could not find ' + d.tk + (d.mkt === 'br' ? ' on B3.' : d.mkt === 'au' ? ' on the ASX.' : ' on US exchanges.'); return; } if (D.stocks[d.mkt] && !D.stocks[d.mkt].rows.some(x => x.tv === r.tv)) D.stocks[d.mkt].rows.push(r); openStock(r.tv, d.mkt); },
   priv(d, el) { LS.priv = !LS.priv; save(); el.outerHTML = eyeBtn(); paintPort(); },
   fold(d, el) { const shut = el.closest('.card').classList.toggle('closed'); el.setAttribute('aria-expanded', !shut); if (d.k !== 'a') { LS.fold = { ...(LS.fold || {}), [d.k]: shut }; save(); } },
+  
+  lang(d) {
+    if ((d.v === 'en') === GEN) return;
+    try { localStorage.setItem('tradeRadar.lang', d.v); } catch (e) { }
+    const t = S.tab, sb = S.sub[t], h = t === 'home' ? '' : '#' + t + (sb ? '.' + sb : '') + (t === 'ativo' && sb ? '.' + S.coin : t === 'acoes' && sb && S.mkt ? '.' + S.mkt : '');
+    const local = /Trade(%20| )Radar[^/]*\.html$/i.test(location.pathname);
+    location.href = (local ? encodeURI(d.v === 'en' ? 'Trade Radar EN.html' : 'Trade Radar.html') : (d.v === 'en' ? './' : 'pt.html')) + h;
+  },
   padd() { portAdd(); }, pdel(d) { LS.port = LS.port.filter(p => p.id !== d.id); save(); paintPort(); },
 };
 document.addEventListener('click', e => {
@@ -1832,6 +1855,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && $(
 window.addEventListener('error', e => { D.errs['internal error: ' + (e.message || '')] = 1; stat(); });
 window.addEventListener('unhandledrejection', e => console.error(e.reason));
 paintCmpBar();
+document.querySelectorAll('#lng a').forEach(a => a.setAttribute('aria-current', (a.dataset.v === 'en') === GEN));
 
 (() => { const h = decodeURIComponent(location.hash.slice(1)).split('.'), t = h[0];
   if (t === 'cmp') { setTab('acoes'); openCompare(); return; }
