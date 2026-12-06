@@ -1,6 +1,6 @@
-// Trade Radar: guarda a página no aparelho para abrir sem internet. Versão de87094f15
-const CACHE = 'csr-de87094f15';
-const CORE = ["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png"];
+// Trade Radar: guarda as páginas no aparelho para abrir sem internet. Versão e864b24462
+const CACHE = 'csr-e864b24462';
+const CORE = ["./","index.html","pt.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png"];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
 });
@@ -8,14 +8,15 @@ self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('csr-') && k !== CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
-// página: tenta a versão nova (até 3 s); sem internet ou lenta, abre a guardada
+// página: tenta a versão nova (até 3 s); sem internet ou lenta, abre a guardada (cada língua na sua gaveta: index.html × pt.html)
 function pagina(req) {
+  const key = /\/pt\.html$/.test(new URL(req.url).pathname) ? 'pt.html' : 'index.html';
   return caches.open(CACHE).then(c => new Promise(resolve => {
     let done = false;
-    const fallback = () => c.match('index.html').then(r => r || c.match('./'));
+    const fallback = () => c.match(key).then(r => r || (key === 'index.html' ? c.match('./') : null));
     const t = setTimeout(() => fallback().then(r => { if (r && !done) { done = true; resolve(r); } }), 3000);
     fetch(req).then(r => {
-      if (r && r.ok) c.put('index.html', r.clone());
+      if (r && r.ok && !r.redirected) c.put(key, r.clone());
       if (!done) { done = true; clearTimeout(t); resolve(r); }
     }).catch(() => fallback().then(r => { if (!done) { done = true; clearTimeout(t); resolve(r || Response.error()); } }));
   }));
