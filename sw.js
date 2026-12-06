@@ -1,5 +1,5 @@
-// Trade Radar: guarda as páginas no aparelho para abrir sem internet. Versão e864b24462
-const CACHE = 'csr-e864b24462';
+// Trade Radar: guarda as páginas no aparelho para abrir sem internet. Versão 5935dba992
+const CACHE = 'csr-5935dba992';
 const CORE = ["./","index.html","pt.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png"];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
