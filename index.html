@@ -183,6 +183,8 @@ table.cmp th,table.cmp td{text-align:center; white-space:normal; min-width:78px}
 .fsum b{font-size:14px; color:var(--ink)} .fsum b.up{color:var(--up)} .fsum b.down{color:var(--down)} .fsum span{font-size:12px}
 h3.sep{color:var(--c); border-bottom:1px solid var(--line); padding-bottom:6px; margin-top:4px}
 .kpi.wide{grid-column:1/-1}
+
+#ptot{grid-template-columns:repeat(2,minmax(0,1fr))} @media (min-width:700px){#ptot{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .sq small{white-space:normal!important}
 .sq b{white-space:normal!important}
 .zrt{display:flex; flex-direction:column; align-items:flex-end; gap:3px}
@@ -1623,7 +1625,9 @@ function paintPort() {
   const el = $('#ptab'); if (!el) return; const R = portRows(), c = LS.cur;
   const tv_ = Core.sum(R.map(r => r.valC || 0)), tc = Core.sum(R.filter(r => r.valC != null).map(r => r.costC || 0)), pl = tv_ - tc;
   const day = Core.sum(R.map(r => r.valC != null && r.chg != null ? r.valC - r.valC / (1 + r.chg / 100) : 0));
-  $('#ptot').innerHTML = R.length ? `<div class="kpi"><h3>Total value</h3><div class="v">${money(tv_, c)}</div><div class="s">${R.length} positions</div></div><div class="kpi"><h3>PnL</h3><div class="v ${pcl(pl)}">${money(pl, c)}</div><div class="s num ${pcl(pl)}">${tc ? pc((tv_ / tc - 1) * 100, 2) : '–'} on cost</div></div><div class="kpi"><h3>Today</h3><div class="v ${pcl(day)}">${money(day, c)}</div><div class="s">24 h change</div></div>` : '';
+
+  const dayP = tv_ - day ? day / (tv_ - day) * 100 : null;
+  $('#ptot').innerHTML = R.length ? `<div class="kpi"><h3>Total Invested</h3><div class="v">${money(tc, c)}</div><div class="s">${R.length} positions</div></div><div class="kpi"><h3>Unrealized P&L</h3><div class="v ${pcl(pl)}">${money(pl, c)}</div><div class="s num ${pcl(pl)}">${tc ? pc((tv_ / tc - 1) * 100, 2) : '–'} on invested</div></div><div class="kpi"><h3>Market Value</h3><div class="v">${money(tv_, c)}</div><div class="s">at market prices</div></div><div class="kpi"><h3>Day Change</h3><div class="v ${pcl(day)}">${money(day, c)}</div><div class="s num ${pcl(day)}">${dayP != null ? pc(dayP, 2) : '–'} in 24 h</div></div>` : '';
 
 
   const blocks = PKIND.filter(([k]) => R.some(r => r.k === k)).map(([k, label]) => { const B = R.filter(r => r.k === k), bv = Core.sum(B.map(r => r.valC || 0)), bc = Core.sum(B.filter(r => r.valC != null).map(r => r.costC || 0)), bp = bv - bc;
@@ -1742,7 +1746,7 @@ const GUIDES = {
     G_END],
   port: [
     [segOf('cur'), gtx('Moeda', 'Currency'), gtx('Mostra a carteira inteira em dólar, real ou dólar australiano.', 'Shows the whole portfolio in US dollars, reais or Australian dollars.')],
-    ['#ptot', gtx('Totais', 'Totals'), gtx('Valor total, resultado sobre o custo e a variação de hoje, só das posições spot.', 'Total value, gain or loss over cost and today\'s move, spot positions only.')],
+    ['#ptot', gtx('Totais', 'Totals'), gtx('Quanto você investiu (preço médio × quantidade), o resultado, quanto vale agora e a variação do dia. Só posições spot, todos os tipos somados.', 'How much you invested (average price × quantity), the P&L, what it is worth now and the day change. Spot positions only, all types added up.')],
     ['#view [data-act="priv"]', gtx('Privacidade', 'Privacy'), gtx('O olhinho esconde os valores em dinheiro e as quantidades da carteira; toque de novo para mostrar. Fica lembrado neste aparelho.', 'The eye hides the money amounts and quantities in your portfolio; tap again to show them. It is remembered on this device.')],
     ['#ptab > .card', gtx('Spot, um bloco por tipo', 'Spot, one block per type'), gtx('Cripto, Ações EUA, Ações Brasil e Ações Austrália ficam em blocos separados, cada um com a posição total e o PL geral no título. Os cartões lá em cima somam todo o spot. Em cada linha: valor, resultado e peso sobre o spot inteiro. O lápis edita, o X remove, e tocar no título minimiza o bloco.', 'Crypto, US Stocks, BR Stocks and AU Stocks sit in separate blocks, each with its total position and overall PnL in the title. The cards at the top add up all of spot. On each row: value, gain or loss and weight in the whole spot portfolio. The pencil edits, the X removes, and tapping the title collapses the block.')],
     ['#pfut > .card', gtx('Futuros, um bloco por tipo', 'Futures, one block per type'), gtx('Também separados por tipo. Cada trade mostra o lado, a alavancagem e o resultado agora, em valor e em % sobre a margem; no título do bloco, a posição total e o PL geral do tipo (com mais de um tipo, o total de todos aparece ao lado de Futuros). Não entra nos cartões do topo.', 'Also split by type. Each trade shows the side, leverage and current PnL, in value and as % of margin; in the block title, total position and overall PnL for that type (with more than one type, the grand total shows next to Futures). It is not added to the cards at the top.')],
