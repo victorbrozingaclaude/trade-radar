@@ -1611,9 +1611,10 @@ async function vPort(tk) {
   view.innerHTML = `<div class="row"><h1 class="grow">Minha carteira</h1>${eyeBtn()}${seg('cur', LS.cur, [['USD', 'US$'], ['BRL', 'R$'], ['AUD', 'A$']], 1)}</div><div id="ptot" class="grid"></div>
   <div class="row psech"><h2 class="grow">Spot</h2></div><div id="ptab" class="pgrp">${loading()}</div>
   <div class="row psech"><h2 class="grow">Futuros</h2><span class="fsum" id="pfsum"></span></div><div id="pfut" class="pgrp">${loading()}</div>
-  <section class="card closed" id="cadd">${foldHead('a', '<h2>Adicionar posição</h2>')}<div class="foldc"><div class="form"><label>Mercado<select id="pt"><option value="s">Spot</option><option value="f">Futuros</option></select></label><label>Tipo<select id="pk"><option value="c">Cripto</option><option value="us">Ação EUA</option><option value="br">Ação Brasil</option><option value="au">Ação Austrália</option></select></label><label>Código<input id="psym" placeholder="BTC, AAPL, PETR4, BHP" autocapitalize="characters" autocomplete="off"></label><label class="fut" style="display:none">Lado<select id="pside"><option value="L">Long (compra)</option><option value="S">Short (venda)</option></select></label><label class="fut" style="display:none">Alavancagem<input id="plev" inputmode="decimal" placeholder="10" autocomplete="off"></label><label>Quantidade<input id="pq" inputmode="decimal" placeholder="0,5"></label><label><span id="ppml">Preço médio</span><input id="ppm" inputmode="decimal" placeholder="na moeda do ativo"></label><button class="btn" data-act="padd">Adicionar</button></div><p class="msg" id="pmsg"></p>
+  <section class="card closed" id="cadd">${foldHead('a', '<h2>Adicionar posição</h2>')}<div class="foldc"><div class="form"><label>Mercado<select id="pt"><option value="s">Spot</option><option value="f">Futuros</option><option value="x">Caixa (USDT)</option></select></label><label class="ncx">Tipo<select id="pk"><option value="c">Cripto</option><option value="us">Ação EUA</option><option value="br">Ação Brasil</option><option value="au">Ação Austrália</option></select></label><label class="ncx">Código<input id="psym" placeholder="BTC, AAPL, PETR4, BHP" autocapitalize="characters" autocomplete="off"></label><label class="fut" style="display:none">Lado<select id="pside"><option value="L">Long (compra)</option><option value="S">Short (venda)</option></select></label><label class="fut" style="display:none">Alavancagem<input id="plev" inputmode="decimal" placeholder="10" autocomplete="off"></label><label><span id="pqml">Quantidade</span><input id="pq" inputmode="decimal" placeholder="0,5"></label><label class="ncx"><span id="ppml">Preço médio</span><input id="ppm" inputmode="decimal" placeholder="na moeda do ativo"></label><button class="btn" data-act="padd">Adicionar</button></div><p class="msg" id="pmsg"></p>
   <p class="foot">Preço médio em dólar para cripto e ações dos EUA, em real para ações do Brasil e em dólar australiano para ações da Austrália. As posições ficam gravadas só neste aparelho e os preços atualizam a cada 30 segundos.</p>
-  <p class="foot">Futuros: o resultado é (preço atual menos preço de entrada) vezes a quantidade, invertido no short, e o % é sobre a margem (valor de entrada dividido pela alavancagem). Taxas e funding não entram. Os totais lá em cima são só do spot. Posição total = tamanho de todos os trades ao preço atual; PL geral = soma do resultado de todos, com o % sobre a soma das margens.</p></div></section>`;
+  <p class="foot">Futuros: o resultado é (preço atual menos preço de entrada) vezes a quantidade, invertido no short, e o % é sobre a margem (valor de entrada dividido pela alavancagem). Taxas e funding não entram. Os totais lá em cima são só do spot. Posição total = tamanho de todos os trades ao preço atual; PL geral = soma do resultado de todos, com o % sobre a soma das margens.</p>
+  <p class="foot">Caixa: o seu caixa de oportunidade em USDT, sempre 1 para 1 com o dólar. Fica no bloco Cripto do spot, não varia e entra no total investido e no valor atual. Adicionar caixa de novo soma ao que já existe; o lápis troca o valor.</p></div></section>`;
   $('#pt').onchange = portMode;
   await Promise.allSettled([loadMeta(), loadTV(), loadIdx(), loadQuotes()]); if (!live(tk)) return; paintPort();
 }
@@ -1624,12 +1625,16 @@ const foldShut = k => !!(LS.fold || {})[k];
 const foldHead = (k, inner) => `<div class="foldh" data-act="fold" data-k="${k}" role="button" tabindex="0" aria-expanded="${k === 'a' ? false : !foldShut(k)}">${inner}${CHEV}</div>`;
 /* formulário: Futuros mostra Lado e Alavancagem e chama o preço de "entrada" */
 function portMode() {
-  const f = $('#pt').value === 'f'; document.querySelectorAll('.form .fut').forEach(l => l.style.display = f ? '' : 'none');
+  const v = $('#pt').value, f = v === 'f', x = v === 'x'; document.querySelectorAll('.form .fut').forEach(l => l.style.display = f ? '' : 'none');
+  // Caixa (pedido dele, 10/12/2026): só o valor em USDT; tipo, código e preço não se aplicam
+  document.querySelectorAll('.form .ncx').forEach(l => l.style.display = x ? 'none' : '');
   $('#ppml').textContent = f ? 'Preço de entrada' : 'Preço médio';
+  $('#pqml').textContent = x ? 'Valor em USDT' : 'Quantidade'; $('#pq').placeholder = x ? '1000' : '0,5';
 }
-/* spot: tudo o que não é futuros (posições antigas não têm p.f e continuam spot) */
+/* spot: tudo o que não é futuros (posições antigas não têm p.f e continuam spot).
+   Caixa (p.cash): USDT no bloco Cripto, preço fixo 1 e variação 0, entra no investido e no valor atual com resultado zero */
 function portRows() {
-  return LS.port.filter(p => !p.f).map(p => { const nat = p.k === 'c' ? 'USD' : mkOf(p.k).ccy, px = p.k === 'c' ? coinPx(p.sym) : (D.quotes[p.tv] || {}).px, chg = p.k === 'c' ? coinChg(p.sym) : (D.quotes[p.tv] || {}).chg;
+  return LS.port.filter(p => !p.f).map(p => { const nat = p.k === 'c' ? 'USD' : mkOf(p.k).ccy, px = p.cash ? 1 : p.k === 'c' ? coinPx(p.sym) : (D.quotes[p.tv] || {}).px, chg = p.cash ? 0 : p.k === 'c' ? coinChg(p.sym) : (D.quotes[p.tv] || {}).chg;
     const val = px != null ? px * p.q : null, cost = p.pm * p.q; return { ...p, nat, px, chg, val, cost, pl: val != null ? val - cost : null, plp: val != null && cost ? (val / cost - 1) * 100 : null, valC: val != null ? conv(val, nat, LS.cur) : null, costC: conv(cost, nat, LS.cur) }; });
 }
 function paintPort() {
@@ -1643,10 +1648,12 @@ function paintPort() {
   // o peso de cada linha continua sendo sobre o spot inteiro (o mesmo total dos cartões do topo)
   const blocks = PKIND.filter(([k]) => R.some(r => r.k === k)).map(([k, label]) => { const B = R.filter(r => r.k === k), bv = Core.sum(B.map(r => r.valC || 0)), bc = Core.sum(B.filter(r => r.valC != null).map(r => r.costC || 0)), bp = bv - bc;
     const sum = B.some(r => r.valC != null) ? `<small>Posição total <b class="num">${money(bv, c)}</b></small><small>PL geral <b class="num ${pcl(bp)}">${money(bp, c)}</b> <span class="num ${pcl(bp)}">${bc ? pc((bv / bc - 1) * 100) : ''}</span></small>` : '';
-    return portBlock('s', k, label, sum, B.sort((a, b) => (b.valC || 0) - (a.valC || 0)).map(r => `<div class="li"><button class="li" style="border:0;padding:0" data-act="${r.k === 'c' ? 'coin' : 'stock'}" data-sym="${esc(r.sym)}" data-tv="${esc(r.tv || '')}" data-mkt="${r.k}"><span class="nm sq"><b>${esc(r.sym)} <span class="num muted" style="font-size:12.5px">${fx(r.px)} <span class="${pcl(r.chg)}">${pc(r.chg)}</span></span></b><small>${qty(r.q)} un · médio ${fx(r.pm)} · peso ${tv_ && r.valC != null ? p0(r.valC / tv_) : '–'}</small></span><span class="rt"><b>${money(r.valC, c)}</b><small class="${pcl(r.pl)}">${pc(r.plp)} · ${money(r.valC != null ? r.valC - r.costC : null, c)}</small></span></button><span class="acts"><button class="btn ghost sm ic" data-act="pedit" data-id="${r.id}" aria-label="Editar ${esc(r.sym)}"><svg viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5l-4-4L4 16zM13 7l4 4"/></svg></button><button class="btn ghost sm ic" data-act="pdel" data-id="${r.id}" aria-label="Remover ${esc(r.sym)}">✕</button></span></div>`).join('')); });
+    return portBlock('s', k, label, sum, B.sort((a, b) => (b.valC || 0) - (a.valC || 0)).map(r => r.cash ? cashLi(r, tv_, c) : `<div class="li"><button class="li" style="border:0;padding:0" data-act="${r.k === 'c' ? 'coin' : 'stock'}" data-sym="${esc(r.sym)}" data-tv="${esc(r.tv || '')}" data-mkt="${r.k}"><span class="nm sq"><b>${esc(r.sym)} <span class="num muted" style="font-size:12.5px">${fx(r.px)} <span class="${pcl(r.chg)}">${pc(r.chg)}</span></span></b><small>${qty(r.q)} un · médio ${fx(r.pm)} · peso ${tv_ && r.valC != null ? p0(r.valC / tv_) : '–'}</small></span><span class="rt"><b>${money(r.valC, c)}</b><small class="${pcl(r.pl)}">${pc(r.plp)} · ${money(r.valC != null ? r.valC - r.costC : null, c)}</small></span></button><span class="acts"><button class="btn ghost sm ic" data-act="pedit" data-id="${r.id}" aria-label="Editar ${esc(r.sym)}"><svg viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5l-4-4L4 16zM13 7l4 4"/></svg></button><button class="btn ghost sm ic" data-act="pdel" data-id="${r.id}" aria-label="Remover ${esc(r.sym)}">✕</button></span></div>`).join('')); });
   el.innerHTML = R.length ? blocks.join('') + (saveOk ? '' : '<p class="msg">Este navegador não deixou gravar. As posições somem ao fechar a página.</p>') : '<section class="card"><p class="empty">Nenhuma posição ainda. Adicione a primeira abaixo, por exemplo BTC com a quantidade e o seu preço médio.</p></section>';
   paintFut();
 }
+/* linha do caixa: não abre ficha (USDT não tem gráfico que importe), sem preço nem variação */
+const cashLi = (r, tv_, c) => `<div class="li pcash"><div class="li" style="border:0;padding:0;flex:1"><span class="nm sq"><b>USDT <span class="num muted" style="font-size:12.5px">Caixa</span></b><small>caixa de oportunidade · 1 USDT = US$ 1 · peso ${tv_ && r.valC != null ? p0(r.valC / tv_) : '–'}</small></span><span class="rt"><b>${money(r.valC, c)}</b><small class="muted">sem variação</small></span></div><span class="acts"><button class="btn ghost sm ic" data-act="pedit" data-id="${r.id}" aria-label="Editar caixa"><svg viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5l-4-4L4 16zM13 7l4 4"/></svg></button><button class="btn ghost sm ic" data-act="pdel" data-id="${r.id}" aria-label="Remover caixa">✕</button></span></div>`;
 /* blocos da carteira por tipo de ativo, na ordem fixa; cada um minimiza sozinho (estado lembrado: sc, sus, fbr...) */
 const PKIND = [['c', "Cripto"], ['us', "Ações EUA"], ['br', "Ações Brasil"], ['au', "Ações Austrália"]];
 const portBlock = (m, k, label, sum, rows) => `<section class="card pblk${foldShut(m + k) ? ' closed' : ''}" data-g="${m + k}">${foldHead(m + k, `<h2>${label}</h2><span class="fsum">${sum}</span>`)}<div class="foldc"><div class="list">${rows}</div></div></section>`;
@@ -1670,10 +1677,16 @@ function paintFut() {
     : '<section class="card"><p class="empty">Nenhuma posição em futuros. Para adicionar, escolha Futuros em Mercado no formulário abaixo.</p></section>';
 }
 const num = s => parseFloat(String(s).replace(/\./g, '').replace(',', '.')), numF = s => /,/.test(s) ? num(s) : parseFloat(s);
+/* valor do caixa: "5.000" é cinco mil (milhar com ponto), não 5; o resto segue numF */
+const cashNum = s => /^\d{1,3}(\.\d{3})+$/.test(String(s).trim()) ? num(s) : numF(s);
 const numIn = v => v.toLocaleString('pt-BR', { useGrouping: false, maximumFractionDigits: 10 });
 /* editar quantidade e preço médio de uma posição já gravada */
 function sheetPortEdit(id) {
   const p = LS.port.find(x => x.id === id); if (!p) return;
+  if (p.cash) { openSheet(`<div class="shhead"><h2 class="grow">Editar caixa</h2><button class="x" data-act="close" aria-label="Fechar">✕</button></div>
+  <div class="form"><label>Valor em USDT<input id="eq" inputmode="decimal" autocomplete="off" value="${numIn(p.q)}"></label></div>
+  <p class="foot">Caixa de oportunidade em USDT, sempre 1 para 1 com o dólar.</p><p class="msg" id="emsg"></p>
+  <div class="row"><button class="btn ghost grow" data-act="close">Cancelar</button><button class="btn grow" data-act="psave" data-id="${esc(p.id)}">Salvar</button></div>`); $('#eq').focus(); return; }
   openSheet(`<div class="shhead"><h2 class="grow">Editar ${esc(p.sym)}</h2><button class="x" data-act="close" aria-label="Fechar">✕</button></div>
   <div class="form"><label>Quantidade<input id="eq" inputmode="decimal" autocomplete="off" value="${numIn(p.q)}"></label>${p.f ? `<label>Preço de entrada<input id="epm" inputmode="decimal" autocomplete="off" value="${numIn(p.pm)}"></label><label>Alavancagem<input id="elev" inputmode="decimal" autocomplete="off" value="${numIn(p.lev)}"></label>` : `<label>Preço médio<input id="epm" inputmode="decimal" autocomplete="off" value="${numIn(p.pm)}"></label>`}</div>
   ${p.f ? `<p class="foot">Futuros, ${p.side === 'S' ? 'Short' : 'Long'}. Para trocar o lado, remova esta posição e adicione outra.</p>` : ''}<p class="foot">${p.k === 'br' ? 'Preço médio em reais.' : p.k === 'au' ? 'Preço médio em dólares australianos.' : 'Preço médio em dólares.'} Para trocar o ativo, remova esta posição e adicione outra.</p><p class="msg" id="emsg"></p>
@@ -1681,14 +1694,23 @@ function sheetPortEdit(id) {
   $('#eq').focus();
 }
 function portSave(id) {
-  const p = LS.port.find(x => x.id === id), q = numF($('#eq').value), pm = numF($('#epm').value);
+  const p = LS.port.find(x => x.id === id);
   if (!p) { closeSheet(); return; }
+  // caixa: a janela só tem o valor (não existe #epm), então resolve antes de ler o preço
+  if (p.cash) { const v = cashNum($('#eq').value); if (!(v > 0)) { $('#emsg').textContent = 'O valor precisa ser um número maior que zero.'; return; } p.q = v; save(); closeSheet(); paintPort(); return; }
+  const q = numF($('#eq').value), pm = numF($('#epm').value);
   if (!(q > 0) || !(pm > 0)) { $('#emsg').textContent = 'Quantidade e preço médio precisam ser números maiores que zero.'; return; }
   if (p.f) { const lev = numF($('#elev').value); if (!(lev >= 1 && lev <= 200)) { $('#emsg').textContent = 'A alavancagem precisa estar entre 1 e 200.'; return; } p.lev = lev; }
   p.q = q; p.pm = pm; save(); closeSheet(); paintPort();
 }
 async function portAdd() {
   const k = $('#pk').value, sym = $('#psym').value.trim().toUpperCase(), q = numF($('#pq').value), pm = numF($('#ppm').value), msg = $('#pmsg');
+  // caixa: um só por carteira; adicionar de novo soma ao que já existe
+  if ($('#pt').value === 'x') {
+    const v = cashNum($('#pq').value); if (!(v > 0)) { msg.textContent = 'Informe o valor do caixa em USDT (número maior que zero).'; return; }
+    const cx = LS.port.find(p => p.cash); if (cx) cx.q += v; else LS.port.push({ id: Date.now().toString(36), k: 'c', sym: 'USDT', q: v, pm: 1, cash: 1 });
+    save(); msg.textContent = ''; $('#pq').value = ''; paintPort(); return;
+  }
   if (!sym || !(q > 0) || !(pm > 0)) { msg.textContent = 'Preencha código, quantidade e preço médio (números maiores que zero).'; return; }
   const fut = $('#pt').value === 'f', side = $('#pside').value, lev = numF($('#plev').value);
   if (fut && !(lev >= 1 && lev <= 200)) { msg.textContent = 'Informe a alavancagem, entre 1 e 200 (por exemplo 10).'; return; }
@@ -1764,7 +1786,7 @@ const GUIDES = {
     ['#view [data-act="priv"]', gtx('Privacidade', 'Privacy'), gtx('O olhinho esconde os valores em dinheiro e as quantidades da carteira; toque de novo para mostrar. Fica lembrado neste aparelho.', 'The eye hides the money amounts and quantities in your portfolio; tap again to show them. It is remembered on this device.')],
     ['#ptab > .card', gtx('Spot, um bloco por tipo', 'Spot, one block per type'), gtx('Cripto, Ações EUA, Ações Brasil e Ações Austrália ficam em blocos separados, cada um com a posição total e o PL geral no título. Os cartões lá em cima somam todo o spot. Em cada linha: valor, resultado e peso sobre o spot inteiro. O lápis edita, o X remove, e tocar no título minimiza o bloco.', 'Crypto, US Stocks, BR Stocks and AU Stocks sit in separate blocks, each with its total position and overall PnL in the title. The cards at the top add up all of spot. On each row: value, gain or loss and weight in the whole spot portfolio. The pencil edits, the X removes, and tapping the title collapses the block.')],
     ['#pfut > .card', gtx('Futuros, um bloco por tipo', 'Futures, one block per type'), gtx('Também separados por tipo. Cada trade mostra o lado, a alavancagem e o resultado agora, em valor e em % sobre a margem; no título do bloco, a posição total e o PL geral do tipo (com mais de um tipo, o total de todos aparece ao lado de Futuros). Não entra nos cartões do topo.', 'Also split by type. Each trade shows the side, leverage and current PnL, in value and as % of margin; in the block title, total position and overall PnL for that type (with more than one type, the grand total shows next to Futures). It is not added to the cards at the top.')],
-    [cardOf('#pk'), gtx('Adicionar posição', 'Add a position'), gtx('Fica minimizado: toque no título para abrir. Escolha Spot ou Futuros, o tipo, o código, a quantidade e o preço. Em Futuros aparecem o lado (Long ou Short) e a alavancagem. As posições ficam gravadas só neste aparelho.', 'Starts collapsed: tap the title to open it. Choose Spot or Futures, the type, ticker, quantity and price. Futures adds the side (Long or Short) and leverage. Positions are stored on this device only.')],
+    [cardOf('#pk'), gtx('Adicionar posição', 'Add a position'), gtx('Fica minimizado: toque no título para abrir. Escolha Spot ou Futuros, o tipo, o código, a quantidade e o preço. Em Futuros aparecem o lado (Long ou Short) e a alavancagem. Caixa (USDT) pede só o valor: é o seu caixa de oportunidade, 1 para 1 com o dólar, mostrado no bloco Cripto. As posições ficam gravadas só neste aparelho.', 'Starts collapsed: tap the title to open it. Choose Spot or Futures, the type, ticker, quantity and price. Futures adds the side (Long or Short) and leverage. Cash (USDT) only asks for the amount: your dry powder, 1 to 1 with the dollar, shown in the Crypto block. Positions are stored on this device only.')],
     G_END],
 };
 const GT = { on: false, tab: '', steps: [], i: 0 };
